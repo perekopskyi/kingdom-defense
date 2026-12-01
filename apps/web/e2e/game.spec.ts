@@ -10,7 +10,8 @@ const NEAR_ROAD = [
 const ROAD = { col: 2, row: 2 };
 
 test('build, fight a wave, earn gold, upgrade and win', async ({ page }) => {
-  await openGame(page, '?waves=short&speed=4');
+  // A long countdown, so the second wave waits for the click below.
+  await openGame(page, '?waves=short&speed=4&nextWave=600');
   await startGame(page);
   await expect(page.getByTestId('gold')).toContainText('220');
 
@@ -21,10 +22,13 @@ test('build, fight a wave, earn gold, upgrade and win', async ({ page }) => {
 
   await page.getByRole('button', { name: 'Start first wave' }).click();
   await expect(page.getByTestId('wave')).toContainText('Wave 1/2');
+  await expect(page.getByRole('button', { name: 'Next wave' })).toBeDisabled();
   await expect(page.getByRole('status').filter({ hasText: 'Wave 1 cleared' })).toBeVisible();
   // 3 kills × 5 gold + 20 bonus.
   expect(await probe(page, 'gold')).toBe(120 + 15 + 20);
   await expect.poll(() => probe(page, 'state')).toBe('PREPARING');
+  await expect(page.getByRole('button', { name: 'Next wave' })).toBeEnabled();
+  await expect(page.getByRole('button', { name: 'Next wave' })).toContainText(/\(\d+\)/);
 
   await clickCell(page, NEAR_ROAD[0]!);
   const panel = page.getByRole('complementary', { name: 'Selected tower' });

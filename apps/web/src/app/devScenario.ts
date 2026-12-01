@@ -25,16 +25,18 @@ const SHOWCASE_WAVES: readonly WaveConfig[] = [
 export interface DevScenario {
   gameplay: GameplayOptions;
   speed: number | null;
+  /** Seconds before the next wave starts on its own. */
+  nextWaveDelay: number | null;
 }
 
 /**
  * Development-only URL switches, e.g. `/?waves=short&speed=4&baseHealth=1`.
  * `waves=showcase` sends every enemy type, boss included, in a single wave; `gold=` sets
- * the starting gold.
+ * the starting gold; `nextWave=` sets the seconds before the next wave starts on its own.
  * Production builds ignore them: `import.meta.env.DEV` is false there, so this is tree-shaken.
  */
 export function readDevScenario(search = globalThis.location?.search ?? ''): DevScenario {
-  const none: DevScenario = { gameplay: {}, speed: null };
+  const none: DevScenario = { gameplay: {}, speed: null, nextWaveDelay: null };
   if (!import.meta.env.DEV) return none;
   const params = new URLSearchParams(search);
   const gameplay: GameplayOptions = {};
@@ -48,5 +50,10 @@ export function readDevScenario(search = globalThis.location?.search ?? ''): Dev
   };
   if (Object.keys(economy).length > 0) gameplay.economy = economy;
   const speed = Number(params.get('speed'));
-  return { gameplay, speed: speed > 0 && speed <= 16 ? speed : null };
+  const nextWave = Number(params.get('nextWave'));
+  return {
+    gameplay,
+    speed: speed > 0 && speed <= 16 ? speed : null,
+    nextWaveDelay: params.has('nextWave') && nextWave > 0 ? nextWave : null,
+  };
 }

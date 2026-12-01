@@ -12,6 +12,7 @@ export function GameControls({ onStartWave, onTogglePause, onCycleSpeed }: Props
   const gameState = useGameStore((s) => s.gameState);
   const wave = useGameStore((s) => s.wave);
   const speed = useGameStore((s) => s.speed);
+  const nextWaveIn = useGameStore((s) => s.nextWaveIn);
   return (
     <div className="controls">
       <SoundToggle />
@@ -24,11 +25,15 @@ export function GameControls({ onStartWave, onTogglePause, onCycleSpeed }: Props
       >
         ×{speed}
       </button>
-      {gameState === GameState.Preparing && (
-        <button type="button" className="primary" onClick={onStartWave}>
-          {wave === 0 ? 'Start first wave' : 'Next wave'}
-        </button>
-      )}
+      <button
+        type="button"
+        className="primary wave-button"
+        onClick={onStartWave}
+        disabled={gameState !== GameState.Preparing}
+      >
+        {wave === 0 ? 'Start first wave' : 'Next wave'}
+        {nextWaveIn !== null && <span className="countdown">({nextWaveIn})</span>}
+      </button>
       <button type="button" onClick={onTogglePause} aria-label="Pause">
         Pause
       </button>

@@ -41,7 +41,12 @@ export interface GameEngineDeps {
   stepMs?: number;
   /** Seconds spent in WAVE_COMPLETED before returning to PREPARING. */
   waveCompletedPause?: number;
+  /** Seconds after a wave is cleared before the next one starts on its own. */
+  nextWaveDelay?: number;
 }
+
+/** Whole seconds left until the next wave starts on its own, or null when none is due. */
+export type CountdownListener = (seconds: number | null) => void;
 
 /**
  * Coordinates the loop, the state machine, the systems and the renderer,
@@ -54,6 +59,11 @@ export class GameEngine {
   readonly stateMachine: GameStateMachine;
   private readonly waveCompletedPause: number;
   private waveCompletedTimer = 0;
+  private readonly nextWaveDelay: number;
+  /** Game seconds until the next wave starts on its own; null before the first wave. */
+  private nextWaveTimer: number | null = null;
+  private shownCountdown: number | null = null;
+  private readonly countdownListeners = new Set<CountdownListener>();
   private elapsedSeconds = 0;
   private unsubscribe: (() => void) | null;
 
@@ -62,6 +72,7 @@ export class GameEngine {
     this.gameplay = deps.gameplay;
     this.stateMachine = deps.stateMachine ?? new GameStateMachine();
     this.waveCompletedPause = deps.waveCompletedPause ?? ECONOMY.waveCompletedPause;
+    this.nextWaveDelay = deps.nextWaveDelay ?? ECONOMY.nextWaveDelay;
     this.loop = new GameLoop({
       scheduler: deps.scheduler,
       update: this.update,
@@ -80,6 +91,16 @@ export class GameEngine {
   /** Simulated play time in seconds; advances only while PLAYING. */
   get time(): number {
     return this.elapsedSeconds;
+  }
+
+  /** Whole seconds until the next wave starts on its own, or null when none is due. */
+  get nextWaveIn(): number | null {
+    return this.shownCountdown;
+  }
+
+  onCountdown(listener: CountdownListener): () => void {
+    this.countdownListeners.add(listener);
+    return () => this.countdownListeners.delete(listener);
   }
 
   get isRunning(): boolean {
@@ -111,6 +132,7 @@ export class GameEngine {
     }
     this.gameplay.reset();
     this.elapsedSeconds = 0;
+    this.setNextWaveTimer(null);
     this.stateMachine.transition(GameState.Preparing);
   }
 
@@ -119,6 +141,7 @@ export class GameEngine {
     if (!this.stateMachine.canTransition(GameState.Playing) || this.state === GameState.Paused) {
       throw new Error(`Cannot start a wave from ${this.state}`);
     }
+    this.setNextWaveTimer(null);
     this.gameplay.waves.startNextWave();
     this.stateMachine.transition(GameState.Playing);
   }
@@ -153,6 +176,7 @@ export class GameEngine {
 
   /** Abandons the current game (from PAUSED or an end screen). */
   quitToMenu(): void {
+    this.setNextWaveTimer(null);
     this.stateMachine.transition(GameState.Menu);
   }
 
@@ -175,8 +199,13 @@ export class GameEngine {
         this.checkOutcome();
         break;
       case GameState.WaveCompleted:
+        this.tickNextWave(dt);
         this.waveCompletedTimer -= dt;
         if (this.waveCompletedTimer <= 0) this.stateMachine.transition(GameState.Preparing);
+        break;
+      case GameState.Preparing:
+        this.tickNextWave(dt);
+        if (this.nextWaveTimer !== null && this.nextWaveTimer <= 0) this.startWave();
         break;
       default:
         break;
@@ -190,10 +219,23 @@ export class GameEngine {
     } else if (waves.phase === 'cleared') {
       if (waves.hasNextWave) {
         this.waveCompletedTimer = this.waveCompletedPause;
+        this.setNextWaveTimer(this.nextWaveDelay);
         this.stateMachine.transition(GameState.WaveCompleted);
       } else {
         this.stateMachine.transition(GameState.Victory);
       }
     }
+  }
+
+  private tickNextWave(dt: number): void {
+    if (this.nextWaveTimer !== null) this.setNextWaveTimer(Math.max(0, this.nextWaveTimer - dt));
+  }
+
+  private setNextWaveTimer(seconds: number | null): void {
+    this.nextWaveTimer = seconds;
+    const shown = seconds === null ? null : Math.ceil(seconds);
+    if (shown === this.shownCountdown) return;
+    this.shownCountdown = shown;
+    for (const listener of this.countdownListeners) listener(shown);
   }
 }

@@ -1,35 +1,38 @@
 import { patch, squash, stack } from '../compose';
 import type { FrameRows } from '../pixelArt';
 
-/** Goblin, side view facing right, 16×16. Head, tunic and arms (rows 0–12). */
+/**
+ * Goblin, side view facing right, 16×16. The smallest enemy: about 10×11 pixels, so it reads
+ * as a minion next to the 32×32 boss. Ears, head, tunic and arms (rows 0–12).
+ */
 const UPPER: FrameRows = [
   '................',
   '................',
-  '......kkkk......',
-  'kk..kkllllkk..kk',
-  'kGkkllllllllkklk',
-  '.kGGllllllllllk.',
-  '..kkGllllekllk..',
-  '...kGllllllllk..',
-  '...kGGllkwkGk...',
-  '....kkkkkkkk....',
-  '...knnNnnnnk....',
-  '..klknnnnnnklk..',
-  '...kknNNNNnkk...',
+  '................',
+  '................',
+  '...k..kkkk..k...',
+  '...klkllllklk...',
+  '....kllllllk....',
+  '....kllekllk....',
+  '....kGlkwkGk....',
+  '.....kkkkkk.....',
+  '....knnNNnnk....',
+  '...klknNNnklk...',
+  '....kknnnnkk....',
 ];
 
 /** Near leg (l) in front, far leg (G) behind. */
-const STRIDE_A: FrameRows = ['....kGk..klk....', '...kGk....klk...', '...kk......kkk..'];
+const STRIDE_A: FrameRows = ['.....kGk.klk....', '....kGk...klk...', '....kk....kkk...'];
 
 /** Near leg behind, far leg in front. */
-const STRIDE_B: FrameRows = ['....klk..kGk....', '...klk....kGk...', '...kkk.....kk...'];
+const STRIDE_B: FrameRows = ['.....klk.kGk....', '....klk...kGk...', '....kkk....kk...'];
 
 /** Legs together; the body rises one pixel, so these are four rows. */
 const PASSING: FrameRows = [
-  '.....kGklk......',
-  '.....kGklk......',
-  '.....kGklk......',
-  '....kkkkkkk.....',
+  '......kGklk.....',
+  '......kGklk.....',
+  '......kGklk.....',
+  '.....kkkkkkk....',
 ];
 
 const STRIDE_FRAME_A = stack(UPPER, STRIDE_A);
@@ -44,7 +47,7 @@ export const GOBLIN_WALK: readonly FrameRows[] = [
 ];
 
 /** Eye shut, mouth open. */
-const HURT = patch(patch(STRIDE_FRAME_A, 6, 9, 'kk'), 8, 8, 'kRk');
+const HURT = patch(patch(STRIDE_FRAME_A, 7, 7, 'kk'), 8, 7, 'kRk');
 
 /** The last two frames are the shared puff of smoke. */
 export const GOBLIN_DEATH_BODY: readonly FrameRows[] = [HURT, squash(HURT, 10)];

@@ -188,6 +188,14 @@ body,
   gap: 8px;
 }
 
+.wave-button .countdown {
+  display: inline-block;
+  min-width: 4ch;
+  margin-left: 0.5ch;
+  font-variant-numeric: tabular-nums;
+  text-align: left;
+}
+
 /* Tower bar */
 
 .tower-bar {

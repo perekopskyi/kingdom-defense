@@ -34,6 +34,7 @@ export class GameController {
       wave: waves.currentWave,
       totalWaves: waves.totalWaves,
       speed: engine.speed,
+      nextWaveIn: engine.nextWaveIn,
     });
 
     if (sound) {
@@ -52,6 +53,7 @@ export class GameController {
     }
 
     this.cleanups.push(
+      engine.onCountdown((nextWaveIn) => this.set({ nextWaveIn })),
       engine.onStateChange((next) => {
         this.set({ gameState: next });
         renderer.setPaused(next === GameState.Paused);
