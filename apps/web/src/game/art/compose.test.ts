@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { mirror, patch, shift, squash, stack } from './compose';
+import { mirror, patch, scale2, shift, squash, stack } from './compose';
 
 describe('compose', () => {
   it('stacks row blocks', () => {
@@ -31,5 +31,9 @@ describe('compose', () => {
     expect(squash(['a', 'b', 'c', 'd'], 2)).toEqual(['.', '.', 'b', 'd']);
     expect(squash(['a', 'b'], 2)).toEqual(['a', 'b']);
     expect(() => squash(['a'], 0)).toThrow('invalid height');
+  });
+
+  it('doubles the art', () => {
+    expect(scale2(['ab', '.c'])).toEqual(['aabb', 'aabb', '..cc', '..cc']);
   });
 });

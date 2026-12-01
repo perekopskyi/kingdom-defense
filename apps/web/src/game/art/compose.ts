@@ -42,3 +42,11 @@ export function squash(rows: FrameRows, height: number): string[] {
   );
   return [...Array<string>(rows.length - height).fill(blank), ...kept];
 }
+
+/** Doubles the art in both directions, e.g. to reuse a 16×16 effect on a 32×32 sprite. */
+export function scale2(rows: FrameRows): string[] {
+  return rows.flatMap((row) => {
+    const wide = [...row].map((char) => char + char).join('');
+    return [wide, wide];
+  });
+}

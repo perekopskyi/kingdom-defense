@@ -30,8 +30,8 @@ const DAMAGE_STYLE = {
   stroke: { color: 0x1a1a1a, width: 4 },
 } as const;
 
-/** How long each frame of a death animation stays on screen. */
-const DEATH_FRAME_SECONDS = 0.09;
+/** How long each frame of a boss's castle strike stays on screen. */
+const STRIKE_FRAME_SECONDS = 0.12;
 
 /** Seconds between bubble puffs over poisoned enemies. */
 const POISON_BUBBLE_INTERVAL = 0.2;
@@ -166,7 +166,8 @@ export class EffectsRenderer {
         const art = ENEMY_ART[enemy.type];
         if (art) {
           const facing = this.entities.enemyView(enemy.id)?.facing ?? 1;
-          this.playFrames(enemy.position, art.death, facing, DEATH_FRAME_SECONDS);
+          const at = { x: enemy.position.x, y: enemy.position.y - (art.hover ?? 0) };
+          this.playFrames(at, art.death, facing, art.deathFrameSeconds);
         } else {
           this.ghost(enemy.position, `enemy:${enemy.type}`, enemy.boss ? 1.2 : 0.45);
         }
@@ -180,6 +181,11 @@ export class EffectsRenderer {
       }),
       events.on('enemyReachedBase', ({ enemy }) => {
         const base = this.map.path.end;
+        const strike = ENEMY_ART[enemy.type]?.strike;
+        if (strike) {
+          const facing = this.entities.enemyView(enemy.id)?.facing ?? 1;
+          this.playFrames(enemy.position, strike, facing, STRIKE_FRAME_SECONDS);
+        }
         this.particles.burst(base.x, base.y, BASE_HIT);
         this.ring(base, 10, this.map.cellSize, 0xff5b5b, 0.4);
         this.shake(enemy.boss ? 18 : 6, enemy.boss ? 0.8 : 0.3);

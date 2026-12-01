@@ -10,9 +10,13 @@ import { ViewPool } from './ViewPool';
 const HEALTH_BAR = { width: 36, height: 5 } as const;
 const MAX_PIPS = 3;
 const POISON_TINT = 0xa8ff8a;
+const SHADOW_ALPHA = 0.28;
+/** Draw order offset that keeps flyers above every walker. */
+const FLYER_LAYER = 100_000;
 
 export class EnemyView extends Container {
   readonly body: Sprite;
+  private readonly shadow: Sprite;
   private readonly barBack: Sprite;
   private readonly barFill: Sprite;
   /** 1 faces right, -1 faces left (mirrored). */
@@ -22,10 +26,16 @@ export class EnemyView extends Container {
   constructor(private readonly textures: TextureManager) {
     super({ label: 'enemy' });
     this.body = new Sprite({ texture: textures.get('enemy:basic'), anchor: 0.5 });
+    this.shadow = new Sprite({
+      texture: textures.getFrames('shadow')[0]!,
+      anchor: 0.5,
+      alpha: SHADOW_ALPHA,
+      visible: false,
+    });
     const pixel = textures.get('pixel');
     this.barBack = new Sprite({ texture: pixel, tint: 0x1a1a1a });
     this.barFill = new Sprite({ texture: pixel, tint: 0x5ad35a });
-    this.addChild(this.body, this.barBack, this.barFill);
+    this.addChild(this.shadow, this.body, this.barBack, this.barFill);
   }
 
   /** Direction the sprite faces: 1 right, -1 left. */
@@ -42,6 +52,8 @@ export class EnemyView extends Container {
   /** `time` drives procedural sprite animation (walk bob, wing flap). */
   update(enemy: EnemyEntity, time: number): void {
     this.position.set(enemy.position.x, enemy.position.y);
+    // Lower on screen means nearer the viewer, so it draws on top.
+    this.zIndex = enemy.position.y + (enemy.flying ? FLYER_LAYER : 0);
     this.body.tint = enemy.poison.remaining > 0 ? POISON_TINT : 0xffffff;
     if (this.lastX !== null) {
       const dx = enemy.position.x - this.lastX;
@@ -55,10 +67,16 @@ export class EnemyView extends Container {
       // Frames advance with distance walked, so feet never slide and slowed enemies step slower.
       const frames = this.textures.getFrames(art.walk);
       this.body.texture = frames[Math.floor(enemy.movement.distance / art.stride) % frames.length]!;
-      this.body.position.set(0, 0);
+      const bob = art.hover ? Math.sin((time + enemy.id * 0.37) * 4) * 2 : 0;
+      this.body.position.set(0, -(art.hover ?? 0) + bob);
       this.body.rotation = 0;
       this.body.scale.set(this.facingX, 1);
+      this.shadow.visible = true;
+      this.shadow.scale.set(art.shadowScale ?? 1, 1);
+      // On the ground under the feet, whatever the body is doing.
+      this.shadow.y = this.body.texture.height / 2 - 6;
     } else {
+      this.shadow.visible = false;
       this.body.texture = this.textures.get(`enemy:${enemy.type}`);
       this.animatePlaceholder(enemy, time);
     }
@@ -95,7 +113,7 @@ export class EnemyView extends Container {
     const width = enemy.boss ? HEALTH_BAR.width * 2 : HEALTH_BAR.width;
     const art = ENEMY_ART[enemy.type];
     // Pixel art often has empty rows above the head; sit the bar on the drawn top instead.
-    const drawnTop = art ? ANIMATIONS[art.walk].opaqueTop * PIXEL_SCALE : 0;
+    const drawnTop = art ? ANIMATIONS[art.walk].opaqueTop * PIXEL_SCALE - (art.hover ?? 0) : 0;
     const top = -this.body.texture.height / 2 + drawnTop - 10;
     this.barBack.position.set(-width / 2, top);
     this.barBack.width = width;
@@ -157,6 +175,7 @@ export class EntityRenderer {
     private readonly textures: TextureManager,
     hooks: EntityRendererHooks = {},
   ) {
+    scene.layer('enemies').sortableChildren = true;
     this.enemies = new ViewPool(scene.layer('enemies'), () => new EnemyView(textures), {
       onShow: (_id, view) => view.reset(),
       onRelease: (view) => hooks.released?.([view, view.body, view.body.scale]),
