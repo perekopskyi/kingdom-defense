@@ -2,6 +2,8 @@ import { useRef } from 'react';
 import gsap from 'gsap';
 import { useGameStore } from '../stores/gameStore';
 import { useGsap } from './useGsap';
+import { PixelIcon } from './PixelIcon';
+import { ICONS } from '../game/art/sprites/icons';
 
 interface Props {
   onUpgrade: () => void;
@@ -54,10 +56,16 @@ export function TowerUpgradePanel({ onUpgrade, onSell, onClose }: Props) {
           disabled={maxed || gold < (tower.upgradeCost ?? Infinity)}
           onClick={onUpgrade}
         >
-          {maxed ? 'Max level' : `Upgrade ● ${tower.upgradeCost}`}
+          {maxed ? (
+            'Max level'
+          ) : (
+            <>
+              Upgrade <PixelIcon rows={ICONS.coin} /> {tower.upgradeCost}
+            </>
+          )}
         </button>
         <button type="button" className="danger" onClick={onSell}>
-          Sell ● {tower.sellValue}
+          Sell <PixelIcon rows={ICONS.coin} /> {tower.sellValue}
         </button>
       </div>
     </aside>

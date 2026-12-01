@@ -1,12 +1,18 @@
 import { Container } from 'pixi.js';
+import { pixelPerfectScale } from './pixelScale';
 
 /** Layer order from the specification, bottom to top. */
 export const LAYERS = [
   'background',
   'map',
-  'towers',
-  'enemies',
+  // Enemy shadows lie on the ground under every tower and enemy, flyers' included.
+  'shadows',
+  // Towers and enemies share one layer sorted by where they touch the ground, so an enemy
+  // walking behind a tall tower is hidden by it.
+  'units',
   'projectiles',
+  // Health bars stay readable above every body, the boss's included.
+  'healthBars',
   'effects',
   'overlay',
 ] as const;
@@ -37,12 +43,26 @@ export class SceneManager {
     return this.layers[name];
   }
 
-  /** Letterboxes the world of `worldWidth` × `worldHeight` into the screen. */
-  fit(screenWidth: number, screenHeight: number, worldWidth: number, worldHeight: number): void {
-    const scale = Math.min(screenWidth / worldWidth, screenHeight / worldHeight);
+  /**
+   * Letterboxes the world of `worldWidth` × `worldHeight` into the screen.
+   * `resolution` is device pixels per screen pixel; with it the scale snaps so one art pixel
+   * covers a whole number of device pixels (see `pixelPerfectScale`).
+   */
+  fit(
+    screenWidth: number,
+    screenHeight: number,
+    worldWidth: number,
+    worldHeight: number,
+    resolution = 1,
+  ): void {
+    const scale = pixelPerfectScale(
+      Math.min(screenWidth / worldWidth, screenHeight / worldHeight),
+      resolution,
+    );
     this.world.scale.set(scale);
-    this.baseX = (screenWidth - worldWidth * scale) / 2;
-    this.baseY = (screenHeight - worldHeight * scale) / 2;
+    // Whole device pixels, so the art grid lines up with the screen grid.
+    this.baseX = Math.round(((screenWidth - worldWidth * scale) / 2) * resolution) / resolution;
+    this.baseY = Math.round(((screenHeight - worldHeight * scale) / 2) * resolution) / resolution;
     this.applyShake();
   }
 

@@ -8,12 +8,14 @@ import type { Gameplay } from '../core/createGameplay';
 import { TOWERS, type TowerType } from '../config/towers';
 import type { EntityId } from '../entities/Entity';
 import { SceneManager } from './SceneManager';
-import { drawMap } from './MapRenderer';
+import { MapView } from './MapRenderer';
 import { TextureManager } from './TextureManager';
 import { EntityRenderer } from './EntityRenderer';
 import { CellHighlight, type CellClickHandler } from './CellHighlight';
 import { AnimationManager } from '../animations/AnimationManager';
 import { EffectsRenderer } from '../effects/EffectsRenderer';
+
+const PIXEL_FONT = '"Pixelify Sans"';
 
 /** Longest real-time step fed to effects, so a background tab does not jump ahead. */
 const MAX_EFFECT_DT = 0.1;
@@ -28,6 +30,7 @@ export class PixiRenderer implements Renderer {
   private readonly highlight: CellHighlight;
   private readonly animations = new AnimationManager();
   private readonly effects: EffectsRenderer;
+  private readonly mapView: MapView;
   private lastFrameMs: number | null = null;
   /** Real seconds of unpaused rendering; drives sprite animation. */
   private animationTime = 0;
@@ -44,6 +47,13 @@ export class PixiRenderer implements Renderer {
     private readonly host: HTMLElement,
     private readonly gameplay: Gameplay,
   ) {
+    this.mapView = new MapView(
+      gameplay.map,
+      textures,
+      gameplay.world,
+      scene.layer('map'),
+      scene.layer('units'),
+    );
     let effects: EffectsRenderer | null = null;
     this.entities = new EntityRenderer(gameplay.world, scene, textures, {
       towerShown: (view) => effects?.playBuild(view),
@@ -71,10 +81,15 @@ export class PixiRenderer implements Renderer {
   }
 
   static async create(host: HTMLElement, gameplay: Gameplay): Promise<PixiRenderer> {
+    // Floating numbers are drawn with the UI's pixel font; it must be loaded before Pixi
+    // rasterises it, or the numbers fall back to a system font for the whole game.
+    await document.fonts?.load(`700 18px ${PIXEL_FONT}`).catch(() => undefined);
     const app = new Application();
     await app.init({
       autoStart: false,
       antialias: true,
+      // Snap sprites to whole screen pixels so pixel art stays crisp instead of shimmering.
+      roundPixels: true,
       autoDensity: true,
       // Cap the pixel ratio: beyond 2 the fill-rate cost outweighs the sharpness gain.
       resolution: Math.min(window.devicePixelRatio || 1, 2),
@@ -86,7 +101,6 @@ export class PixiRenderer implements Renderer {
     host.appendChild(app.canvas);
 
     const scene = new SceneManager(app.stage);
-    drawMap(scene.layer('map'), gameplay.map.config);
     const textures = new TextureManager(app.renderer);
     return new PixiRenderer(app, scene, textures, host, gameplay);
   }
@@ -140,6 +154,7 @@ export class PixiRenderer implements Renderer {
       this.animations.update(dt);
       this.effects.update(dt);
     }
+    this.mapView.update(this.animationTime);
     this.entities.sync(this.animationTime);
     this.drawSelection();
     this.app.render();
@@ -150,6 +165,7 @@ export class PixiRenderer implements Renderer {
     this.destroyed = true;
     this.resizeObserver.disconnect();
     this.effects.destroy();
+    this.mapView.destroy();
     this.animations.destroy();
     this.app.destroy({ removeView: true }, { children: true });
     this.textures.destroy();
@@ -176,6 +192,6 @@ export class PixiRenderer implements Renderer {
     const height = Math.max(this.host.clientHeight, 1);
     this.app.renderer.resize(width, height);
     const { map } = this.gameplay;
-    this.scene.fit(width, height, map.width, map.height);
+    this.scene.fit(width, height, map.width, map.height, this.app.renderer.resolution);
   }
 }

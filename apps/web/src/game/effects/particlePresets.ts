@@ -111,3 +111,35 @@ export const BASE_HIT: BurstConfig = {
   tint: [0xff5b5b, 0xffb0b0],
   scale: [0.9, 0.1],
 };
+
+/** Rises from a poisoned enemy every few frames; readable on any sprite colour. */
+export const POISON_BUBBLES: BurstConfig = {
+  count: 2,
+  speed: [5, 20],
+  life: [0.4, 0.7],
+  tint: [0x9dff5a, 0xd4ff9a, 0x5fd13a],
+  scale: [0.85, 0.3],
+  gravity: -60,
+  jitter: 10,
+};
+
+/** One speck left behind a projectile every few frames. */
+export const TRAIL: Readonly<Record<ProjectileVisual, BurstConfig>> = {
+  arrow: { count: 1, speed: [0, 6], life: [0.12, 0.2], tint: 0xf5e6c8, scale: [0.35, 0.1] },
+  cannonball: {
+    count: 1,
+    speed: [0, 8],
+    life: [0.25, 0.4],
+    tint: [0x777777, 0x5a5a5a],
+    scale: [0.6, 0.9],
+    gravity: -20,
+  },
+  bolt: {
+    count: 1,
+    speed: [0, 12],
+    life: [0.2, 0.35],
+    tint: [0x9fc2ff, 0xc7b6ff, 0xffffff],
+    scale: [0.55, 0.1],
+  },
+  venom: { count: 1, speed: [0, 8], life: [0.2, 0.35], tint: 0x9dff5a, scale: [0.45, 0.1] },
+};

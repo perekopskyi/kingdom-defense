@@ -1,6 +1,8 @@
 import { useEffect, useRef } from 'react';
 import gsap from 'gsap';
 import { useGameStore } from '../stores/gameStore';
+import { PixelIcon } from './PixelIcon';
+import { ICONS } from '../game/art/sprites/icons';
 
 export function HealthBar() {
   const health = useGameStore((s) => s.baseHealth);
@@ -25,7 +27,7 @@ export function HealthBar() {
 
   return (
     <span ref={ref} className="stat stat-health" title="Base health" data-testid="base-health">
-      <span aria-hidden="true">♥</span>
+      <PixelIcon rows={ICONS.heart} />
       <span
         className="health-bar"
         role="meter"

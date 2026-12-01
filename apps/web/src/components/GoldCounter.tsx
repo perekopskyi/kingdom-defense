@@ -1,6 +1,8 @@
 import { useEffect, useRef } from 'react';
 import gsap from 'gsap';
 import { useGameStore } from '../stores/gameStore';
+import { PixelIcon } from './PixelIcon';
+import { ICONS } from '../game/art/sprites/icons';
 
 export function GoldCounter() {
   const gold = useGameStore((s) => s.gold);
@@ -24,7 +26,7 @@ export function GoldCounter() {
 
   return (
     <span ref={ref} className="stat stat-gold" data-testid="gold" title="Gold">
-      <span aria-hidden="true">●</span> {gold}
+      <PixelIcon rows={ICONS.coin} /> {gold}
     </span>
   );
 }

@@ -1,4 +1,6 @@
 import { useGameStore } from '../stores/gameStore';
+import { PixelIcon } from './PixelIcon';
+import { ICONS } from '../game/art/sprites/icons';
 
 export function WaveIndicator() {
   const wave = useGameStore((s) => s.wave);
@@ -6,8 +8,14 @@ export function WaveIndicator() {
   const boss = useGameStore((s) => s.bossWave);
   return (
     <span className="stat" data-testid="wave">
+      <PixelIcon rows={ICONS.wave} />
       Wave {wave}/{total}
-      {boss && wave > 0 && <span className="boss-tag">Boss</span>}
+      {boss && wave > 0 && (
+        <span className="boss-tag">
+          <PixelIcon rows={ICONS.skull} scale={2} />
+          Boss
+        </span>
+      )}
     </span>
   );
 }

@@ -1,15 +1,10 @@
-import { Graphics, type Renderer, type Texture } from 'pixi.js';
+import { Graphics, Rectangle, Texture, type Renderer } from 'pixi.js';
+import { ANIMATIONS, type AnimationKey } from '../art/animations';
+import { PIXEL_SCALE } from '../art/palette';
+import { packAtlas, type Atlas, type PixelAnimation } from '../art/pixelArt';
 import type { EnemyType } from '../config/enemies';
-import type { ProjectileVisual, TowerType } from '../config/towers';
 
-export type TextureKey =
-  | `enemy:${EnemyType}`
-  | `tower:${TowerType}`
-  | `projectile:${ProjectileVisual}`
-  | 'pixel'
-  | 'pip'
-  | 'spark'
-  | 'ring';
+export type TextureKey = `enemy:${EnemyType}` | 'pixel' | 'spark' | 'ring';
 
 const OUTLINE = { width: 3, color: 0x1e140c } as const;
 
@@ -17,29 +12,23 @@ const OUTLINE = { width: 3, color: 0x1e140c } as const;
 export const RING_RADIUS = 64;
 
 /**
- * Generates every texture once from vector shapes and hands out shared references.
- * Placeholder art until real sprite sheets are added in Phase 4.
+ * Generates every texture once and hands out shared references: the pixel-art atlas, plus
+ * a few vector shapes for effects and the fallback art of enemies without pixel art.
  */
 export class TextureManager {
   private readonly textures = new Map<TextureKey, Texture>();
+  private readonly animations = new Map<AnimationKey, Texture[]>();
+  private atlas: Texture | null = null;
+  private readonly images: Texture[] = [];
 
   constructor(private readonly renderer: Renderer) {
+    this.bakeAtlas();
     this.bake('pixel', new Graphics().rect(0, 0, 4, 4).fill(0xffffff));
-    this.bake(
-      'spark',
-      new Graphics()
-        .circle(0, 0, 6)
-        .fill({ color: 0xffffff, alpha: 0.35 })
-        .circle(0, 0, 3.5)
-        .fill(0xffffff),
-    );
+    // Square specks: particles are pixels too.
+    this.bake('spark', new Graphics().rect(-4, -4, 8, 8).fill(0xffffff));
     this.bake(
       'ring',
       new Graphics().circle(0, 0, RING_RADIUS).stroke({ width: 6, color: 0xffffff }),
-    );
-    this.bake(
-      'pip',
-      new Graphics().circle(0, 0, 3).fill(0xffd76a).stroke({ width: 1, color: 0x3d2a18 }),
     );
 
     this.bake('enemy:basic', creature(18, 0x8a2b2b));
@@ -87,44 +76,6 @@ export class TextureManager {
         .circle(11, -4, 5)
         .fill(0xffcf4a),
     );
-
-    this.bake(
-      'tower:archer',
-      tower(0x7a5a3a, (g) => g.rect(-2, -20, 4, 16).fill(0x3d2a18)),
-    );
-    this.bake(
-      'tower:cannon',
-      tower(0x55595f, (g) => g.circle(0, 0, 9).fill(0x1f2124).rect(-4, -22, 8, 14).fill(0x1f2124)),
-    );
-    this.bake(
-      'tower:mage',
-      tower(0x3d4f8a, (g) => g.poly([0, -16, 10, 8, -10, 8]).fill(0x9fc2ff)),
-    );
-    this.bake(
-      'tower:poison',
-      tower(0x3f6b2f, (g) => g.circle(0, 2, 9).fill(0x9dff5a).circle(0, -10, 4).fill(0x9dff5a)),
-    );
-
-    this.bake(
-      'projectile:arrow',
-      new Graphics().rect(-8, -1.5, 16, 3).fill(0xf5e6c8).poly([8, -4, 14, 0, 8, 4]).fill(0xd0d0d0),
-    );
-    this.bake(
-      'projectile:cannonball',
-      new Graphics().circle(0, 0, 6).fill(0x1f2124).stroke({ width: 2, color: 0x6b6f75 }),
-    );
-    this.bake(
-      'projectile:bolt',
-      new Graphics()
-        .circle(0, 0, 7)
-        .fill({ color: 0x9fc2ff, alpha: 0.5 })
-        .circle(0, 0, 4)
-        .fill(0xffffff),
-    );
-    this.bake(
-      'projectile:venom',
-      new Graphics().circle(0, 0, 5).fill(0x9dff5a).stroke({ width: 1.5, color: 0x2c5a1a }),
-    );
   }
 
   get(key: TextureKey): Texture {
@@ -133,9 +84,56 @@ export class TextureManager {
     return texture;
   }
 
+  /** Frames of a pixel-art animation, in order. */
+  getFrames(key: AnimationKey): readonly Texture[] {
+    const frames = this.animations.get(key);
+    if (!frames) throw new Error(`Unknown animation: ${key}`);
+    return frames;
+  }
+
   destroy(): void {
     for (const texture of this.textures.values()) texture.destroy(true);
     this.textures.clear();
+    for (const frames of this.animations.values()) {
+      for (const frame of frames) frame.destroy(false);
+    }
+    this.animations.clear();
+    this.atlas?.destroy(true);
+    this.atlas = null;
+    for (const image of this.images) image.destroy(true);
+    this.images.length = 0;
+  }
+
+  /**
+   * A one-off pixel-art image too big for the shared atlas (e.g. the map ground), upscaled
+   * by `scale` with hard edges. Pass 1 and scale the sprite instead to keep a big image
+   * small in memory. The manager owns it and frees it on destroy.
+   */
+  bakeImage(image: PixelAnimation, scale = PIXEL_SCALE): Texture {
+    const atlas = packAtlas({ image }, scale, image.width * scale + 8);
+    const base = canvasTexture(atlas);
+    this.images.push(base);
+    const [rect] = atlas.frames.image;
+    return new Texture({
+      source: base.source,
+      frame: new Rectangle(rect!.x, rect!.y, rect!.width, rect!.height),
+    });
+  }
+
+  /** Draws every pixel-art frame into one canvas sampled with hard (nearest) edges. */
+  private bakeAtlas(): void {
+    const atlas = packAtlas(ANIMATIONS, PIXEL_SCALE);
+    this.atlas = canvasTexture(atlas);
+    const { source } = this.atlas;
+    for (const key of Object.keys(atlas.frames) as AnimationKey[]) {
+      this.animations.set(
+        key,
+        atlas.frames[key].map(
+          (rect) =>
+            new Texture({ source, frame: new Rectangle(rect.x, rect.y, rect.width, rect.height) }),
+        ),
+      );
+    }
   }
 
   private bake(key: TextureKey, graphics: Graphics): void {
@@ -156,12 +154,15 @@ function creature(radius: number, color: number): Graphics {
     .fill(0xffe0a0);
 }
 
-function tower(color: number, decorate: (g: Graphics) => Graphics): Graphics {
-  const g = new Graphics()
-    .roundRect(-24, -24, 48, 48, 8)
-    .fill(color)
-    .stroke(OUTLINE)
-    .circle(0, 0, 14)
-    .fill({ color: 0xffffff, alpha: 0.15 });
-  return decorate(g);
+/** Uploads packed RGBA pixels as one texture sampled with hard (nearest) edges. */
+function canvasTexture(atlas: Atlas<string>): Texture {
+  const canvas = document.createElement('canvas');
+  canvas.width = atlas.width;
+  canvas.height = atlas.height;
+  const context = canvas.getContext('2d');
+  if (!context) throw new Error('2D canvas is not available');
+  context.putImageData(new ImageData(atlas.pixels, atlas.width, atlas.height), 0, 0);
+  const texture = Texture.from(canvas, true);
+  texture.source.scaleMode = 'nearest';
+  return texture;
 }
