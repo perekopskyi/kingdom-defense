@@ -67,3 +67,10 @@ export function overlay(base: FrameRows, top: FrameRows, row = 0, col = 0): stri
       .join('');
   });
 }
+
+/** White silhouette that keeps the outline: the classic hit flash. */
+export function silhouette(rows: FrameRows, outline = 'k', fill = 'w'): string[] {
+  return rows.map((row) =>
+    [...row].map((char) => (char === TRANSPARENT || char === outline ? char : fill)).join(''),
+  );
+}

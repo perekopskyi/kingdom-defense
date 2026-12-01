@@ -150,6 +150,7 @@ export class EffectsRenderer {
         );
       }),
       events.on('projectileHit', ({ projectile, enemy, damage }) => {
+        this.entities.enemyView(enemy.id)?.flash();
         this.particles.burst(enemy.position.x, enemy.position.y, IMPACT[projectile.visual]);
         if (damage >= 1) {
           const color = projectile.damageType === 'magic' ? 0xb8ccff : 0xffffff;
@@ -167,8 +168,12 @@ export class EffectsRenderer {
         const art = ENEMY_ART[enemy.type];
         if (art) {
           const facing = this.entities.enemyView(enemy.id)?.facing ?? 1;
-          const at = { x: enemy.position.x, y: enemy.position.y - (art.hover ?? 0) };
-          this.playFrames(at, art.death, facing, art.deathFrameSeconds);
+          const hover = art.hover ?? 0;
+          // A flyer drops to the ground as it dies.
+          this.playFrames(enemy.position, art.death, facing, art.deathFrameSeconds, {
+            lift: [hover],
+            drop: hover,
+          });
         } else {
           this.ghost(enemy.position, `enemy:${enemy.type}`, enemy.boss ? 1.2 : 0.45);
         }
@@ -182,10 +187,12 @@ export class EffectsRenderer {
       }),
       events.on('enemyReachedBase', ({ enemy }) => {
         const base = this.map.path.end;
-        const strike = ENEMY_ART[enemy.type]?.strike;
-        if (strike) {
+        const art = ENEMY_ART[enemy.type];
+        if (art?.strike) {
           const facing = this.entities.enemyView(enemy.id)?.facing ?? 1;
-          this.playFrames(enemy.position, strike, facing, STRIKE_FRAME_SECONDS);
+          this.playFrames(enemy.position, art.strike, facing, STRIKE_FRAME_SECONDS, {
+            lift: art.strikeLift,
+          });
         }
         this.particles.burst(base.x, base.y, BASE_HIT);
         this.ring(base, 10, this.map.cellSize, 0xff5b5b, 0.4);
@@ -234,21 +241,37 @@ export class EffectsRenderer {
     );
   }
 
-  /** Plays a pixel-art animation once at `at`, mirrored when `facing` is -1. */
-  private playFrames(at: Position, key: AnimationKey, facing: number, frameSeconds: number) {
+  /**
+   * Plays a pixel-art animation once at `at`, mirrored when `facing` is -1.
+   * `lift` raises the sprite per frame (the last value holds); `drop` lowers it smoothly
+   * over the whole animation, e.g. a flyer falling to the ground.
+   */
+  private playFrames(
+    at: Position,
+    key: AnimationKey,
+    facing: number,
+    frameSeconds: number,
+    { lift = [], drop = 0 }: { lift?: readonly number[] | undefined; drop?: number } = {},
+  ): void {
     const sprite = this.ghosts.acquire();
     if (!sprite) return;
     const frames = this.textures.getFrames(key);
     showGhost(sprite, frames[0]!, at);
     sprite.scale.x = facing;
     const playhead = { frame: 0 };
+    const place = (frame: number): void => {
+      const raise = lift[Math.min(frame, lift.length - 1)] ?? 0;
+      const fall = drop * Math.min(playhead.frame / frames.length, 1);
+      sprite.texture = frames[frame]!;
+      // Whole pixels keep the art crisp while it moves.
+      sprite.y = Math.round(at.y - raise + fall);
+    };
+    place(0);
     this.animations.to(playhead, {
       frame: frames.length,
       duration: frames.length * frameSeconds,
       ease: 'none',
-      onUpdate: () => {
-        sprite.texture = frames[Math.min(Math.floor(playhead.frame), frames.length - 1)]!;
-      },
+      onUpdate: () => place(Math.min(Math.floor(playhead.frame), frames.length - 1)),
       onComplete: () => {
         sprite.visible = false;
         this.ghosts.release(sprite);

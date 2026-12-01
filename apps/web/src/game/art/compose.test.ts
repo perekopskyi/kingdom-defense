@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { mirror, overlay, patch, scale2, shift, squash, stack } from './compose';
+import { mirror, overlay, patch, scale2, shift, silhouette, squash, stack } from './compose';
 
 describe('compose', () => {
   it('stacks row blocks', () => {
@@ -40,5 +40,9 @@ describe('compose', () => {
   it('overlays art, letting transparent pixels through', () => {
     expect(overlay(['aaa', 'aaa', 'aaa'], ['b.', '.b'], 1, 1)).toEqual(['aaa', 'aba', 'aab']);
     expect(() => overlay(['aa'], ['bbb'])).toThrow('does not fit');
+  });
+
+  it('turns art into a white silhouette that keeps its outline', () => {
+    expect(silhouette(['.kGk.', 'krrek'])).toEqual(['.kwk.', 'kwwwk']);
   });
 });

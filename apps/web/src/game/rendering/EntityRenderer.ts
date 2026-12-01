@@ -7,7 +7,18 @@ import type { TextureManager } from './TextureManager';
 import type { SceneManager } from './SceneManager';
 import { ViewPool } from './ViewPool';
 
-const HEALTH_BAR = { width: 36, height: 5 } as const;
+const HEALTH_BAR = {
+  /** Cells across a normal enemy's bar; the boss gets twice as many. */
+  cells: 9,
+  /** World pixels per cell: one art pixel. */
+  cell: PIXEL_SCALE,
+  height: 6,
+  border: 2,
+  frame: 0x1e140c,
+  empty: 0x3a3138,
+} as const;
+/** How long a hit turns an enemy white. */
+const HIT_FLASH_SECONDS = 0.07;
 const POISON_TINT = 0xa8ff8a;
 const SHADOW_ALPHA = 0.28;
 /** Tower art is 20 art pixels tall; this puts its feet 2 px above the cell's bottom edge. */
@@ -20,26 +31,42 @@ const FLYER_LAYER = 100_000;
 
 export class EnemyView extends Container {
   readonly body: Sprite;
+  /** Lives in the shadows layer, below every body. */
   private readonly shadow: Sprite;
+  /** Lives in the health-bar layer, above every body. */
+  private readonly bar = new Container({ label: 'health-bar' });
+  private readonly barFrame: Sprite;
   private readonly barBack: Sprite;
   private readonly barFill: Sprite;
   /** 1 faces right, -1 faces left (mirrored). */
   private facingX = 1;
   private lastX: number | null = null;
+  /** Set by `flash()`; the flash starts on the next update so it uses render time. */
+  private pendingFlash = false;
+  private flashUntil = -1;
 
-  constructor(private readonly textures: TextureManager) {
+  constructor(
+    private readonly textures: TextureManager,
+    shadowLayer: Container,
+    barLayer: Container,
+  ) {
     super({ label: 'enemy' });
     this.body = new Sprite({ texture: textures.get('enemy:basic'), anchor: 0.5 });
+    this.addChild(this.body);
     this.shadow = new Sprite({
       texture: textures.getFrames('shadow')[0]!,
       anchor: 0.5,
       alpha: SHADOW_ALPHA,
       visible: false,
     });
+    shadowLayer.addChild(this.shadow);
     const pixel = textures.get('pixel');
-    this.barBack = new Sprite({ texture: pixel, tint: 0x1a1a1a });
-    this.barFill = new Sprite({ texture: pixel, tint: 0x5ad35a });
-    this.addChild(this.shadow, this.body, this.barBack, this.barFill);
+    this.barFrame = new Sprite({ texture: pixel, tint: HEALTH_BAR.frame });
+    this.barBack = new Sprite({ texture: pixel, tint: HEALTH_BAR.empty });
+    this.barFill = new Sprite({ texture: pixel });
+    this.bar.addChild(this.barFrame, this.barBack, this.barFill);
+    this.bar.visible = false;
+    barLayer.addChild(this.bar);
   }
 
   /** Direction the sprite faces: 1 right, -1 left. */
@@ -47,10 +74,23 @@ export class EnemyView extends Container {
     return this.facingX;
   }
 
+  /** Turns the body white for a moment, e.g. when a projectile hits. */
+  flash(): void {
+    this.pendingFlash = true;
+  }
+
   /** Forgets the previous entity when the pool hands this view to a new one. */
   reset(): void {
     this.facingX = 1;
     this.lastX = null;
+    this.pendingFlash = false;
+    this.flashUntil = -1;
+  }
+
+  /** Hides the parts that live in other layers; the pool hides the view itself. */
+  hide(): void {
+    this.shadow.visible = false;
+    this.bar.visible = false;
   }
 
   /** `time` drives procedural sprite animation (walk bob, wing flap). */
@@ -65,20 +105,30 @@ export class EnemyView extends Container {
       if (Math.abs(dx) > 0.01) this.facingX = Math.sign(dx);
     }
     this.lastX = enemy.position.x;
+    if (this.pendingFlash) {
+      this.pendingFlash = false;
+      this.flashUntil = time + HIT_FLASH_SECONDS;
+    }
 
     const art = ENEMY_ART[enemy.type];
     if (art) {
+      const flashing = time < this.flashUntil;
       // Frames advance with distance walked, so feet never slide and slowed enemies step slower.
-      const frames = this.textures.getFrames(art.walk);
+      const frames = this.textures.getFrames(flashing ? art.flash : art.walk);
       this.body.texture = frames[Math.floor(enemy.movement.distance / art.stride) % frames.length]!;
-      const bob = art.hover ? Math.sin((time + enemy.id * 0.37) * 4) * 2 : 0;
+      if (flashing) this.body.tint = 0xffffff;
+      // Whole pixels only: a fractional bob makes nearest-sampled art shimmer.
+      const bob = art.hover ? Math.round(Math.sin((time + enemy.id * 0.37) * 4) * 2) : 0;
       this.body.position.set(0, -(art.hover ?? 0) + bob);
       this.body.rotation = 0;
       this.body.scale.set(this.facingX, 1);
+      // On the ground under the feet, whatever the body is doing.
       this.shadow.visible = true;
       this.shadow.scale.set(art.shadowScale ?? 1, 1);
-      // On the ground under the feet, whatever the body is doing.
-      this.shadow.y = this.body.texture.height / 2 - 6;
+      this.shadow.position.set(
+        enemy.position.x,
+        enemy.position.y + this.body.texture.height / 2 - 6,
+      );
     } else {
       this.shadow.visible = false;
       this.body.texture = this.textures.get(`enemy:${enemy.type}`);
@@ -112,23 +162,33 @@ export class EnemyView extends Container {
     }
   }
 
+  /** A framed bar of whole cells, so it reads as pixel art too. */
   private updateHealthBar(enemy: EnemyEntity): void {
     const ratio = Math.max(0, Math.min(1, enemy.health.current / enemy.health.max));
-    const width = enemy.boss ? HEALTH_BAR.width * 2 : HEALTH_BAR.width;
+    const show = ratio < 1 || enemy.boss;
+    this.bar.visible = show;
+    if (!show) return;
+
+    const cells = enemy.boss ? HEALTH_BAR.cells * 2 : HEALTH_BAR.cells;
+    const width = cells * HEALTH_BAR.cell;
     const art = ENEMY_ART[enemy.type];
     // Pixel art often has empty rows above the head; sit the bar on the drawn top instead.
     const drawnTop = art ? ANIMATIONS[art.walk].opaqueTop * PIXEL_SCALE - (art.hover ?? 0) : 0;
     const top = -this.body.texture.height / 2 + drawnTop - 10;
-    this.barBack.position.set(-width / 2, top);
+    const border = HEALTH_BAR.border;
+    this.bar.position.set(
+      Math.round(enemy.position.x - width / 2),
+      Math.round(enemy.position.y + top),
+    );
+    this.barFrame.position.set(-border, -border);
+    this.barFrame.width = width + 2 * border;
+    this.barFrame.height = HEALTH_BAR.height + 2 * border;
     this.barBack.width = width;
     this.barBack.height = HEALTH_BAR.height;
-    this.barFill.position.set(-width / 2, top);
-    this.barFill.width = width * ratio;
+    // Round up, so a nearly dead enemy still shows one cell.
+    this.barFill.width = Math.ceil(ratio * cells) * HEALTH_BAR.cell;
     this.barFill.height = HEALTH_BAR.height;
     this.barFill.tint = ratio > 0.5 ? 0x5ad35a : ratio > 0.25 ? 0xe0b44c : 0xd34a4a;
-    const showBar = ratio < 1 || enemy.boss;
-    this.barBack.visible = showBar;
-    this.barFill.visible = showBar;
   }
 }
 
@@ -205,10 +265,19 @@ export class EntityRenderer {
     hooks: EntityRendererHooks = {},
   ) {
     scene.layer('enemies').sortableChildren = true;
-    this.enemies = new ViewPool(scene.layer('enemies'), () => new EnemyView(textures), {
-      onShow: (_id, view) => view.reset(),
-      onRelease: (view) => hooks.released?.([view, view.body, view.body.scale]),
-    });
+    const shadows = scene.layer('shadows');
+    const bars = scene.layer('healthBars');
+    this.enemies = new ViewPool(
+      scene.layer('enemies'),
+      () => new EnemyView(textures, shadows, bars),
+      {
+        onShow: (_id, view) => view.reset(),
+        onRelease: (view) => {
+          view.hide();
+          hooks.released?.([view, view.body, view.body.scale]);
+        },
+      },
+    );
     scene.layer('towers').sortableChildren = true;
     this.towers = new ViewPool(scene.layer('towers'), () => new TowerView(textures), {
       onShow: (_id, view) => {

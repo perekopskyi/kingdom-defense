@@ -1,4 +1,4 @@
-import { patch, scale2, shift, squash, stack } from '../compose';
+import { patch, scale2, squash, stack } from '../compose';
 import type { FrameRows } from '../pixelArt';
 import { POOF } from './poof';
 
@@ -64,12 +64,18 @@ const PASSING_FRAME = stack([BLANK], UPPER, PASSING, [BLANK]);
 
 export const OGRE_WALK: readonly FrameRows[] = [STRIDE_A, PASSING_FRAME, STRIDE_B, PASSING_FRAME];
 
-/** Jumps and slams the ground when it reaches the castle. */
+/**
+ * Crouch, leap and slam when it reaches the castle. The leap height is a sprite offset
+ * (OGRE_STOMP_LIFT), so the crown is never cut off at the top of the frame.
+ */
 export const OGRE_STOMP: readonly FrameRows[] = [
-  shift(STRIDE_A, 2),
-  shift(STRIDE_A, 3),
-  squash(STRIDE_A, 28),
+  squash(STRIDE_A, 30),
+  STRIDE_A,
+  squash(STRIDE_A, 27),
 ];
+
+/** World pixels the ogre rises during each stomp frame. */
+export const OGRE_STOMP_LIFT: readonly number[] = [0, 12, 0];
 
 /** Eye shut, mouth open. */
 const HURT = patch(patch(STRIDE_A, 9, 20, 'kkk'), 11, 18, 'kRRRRRk');

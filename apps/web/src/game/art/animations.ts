@@ -4,7 +4,8 @@ import { PALETTE } from './palette';
 import { decodeAnimation, type FrameRows, type PixelAnimation } from './pixelArt';
 import { BAT_DEATH_BODY, BAT_FLAP } from './sprites/bat';
 import { GOBLIN_DEATH_BODY, GOBLIN_WALK } from './sprites/goblin';
-import { OGRE_DEATH, OGRE_STOMP, OGRE_WALK } from './sprites/ogre';
+import { OGRE_DEATH, OGRE_STOMP, OGRE_STOMP_LIFT, OGRE_WALK } from './sprites/ogre';
+import { silhouette } from './compose';
 import { ORC_DEATH_BODY, ORC_WALK } from './sprites/orc';
 import { POOF } from './sprites/poof';
 import { ARROW, BOLT, CANNONBALL, VENOM } from './sprites/projectiles';
@@ -14,6 +15,13 @@ import { WOLF_DEATH_BODY, WOLF_RUN } from './sprites/wolf';
 
 const decode = (label: string, frames: readonly FrameRows[]) =>
   decodeAnimation(frames, PALETTE, label);
+
+/** The walk cycle as white silhouettes, shown for a moment when the enemy is hit. */
+const decodeFlash = (label: string, walk: readonly FrameRows[]) =>
+  decode(
+    label,
+    walk.map((frame) => silhouette(frame)),
+  );
 
 const TOWER_TYPES: readonly TowerType[] = ['archer', 'cannon', 'mage', 'poison'];
 
@@ -43,15 +51,20 @@ export const ANIMATIONS = {
   'projectile:venom': decode('projectile:venom', VENOM),
   shadow: decode('shadow', [SHADOW]),
   'goblin:walk': decode('goblin:walk', GOBLIN_WALK),
+  'goblin:flash': decodeFlash('goblin:flash', GOBLIN_WALK),
   'goblin:death': decode('goblin:death', [...GOBLIN_DEATH_BODY, ...POOF]),
   'wolf:run': decode('wolf:run', WOLF_RUN),
+  'wolf:flash': decodeFlash('wolf:flash', WOLF_RUN),
   'wolf:death': decode('wolf:death', [...WOLF_DEATH_BODY, ...POOF]),
   'orc:walk': decode('orc:walk', ORC_WALK),
+  'orc:flash': decodeFlash('orc:flash', ORC_WALK),
   'orc:death': decode('orc:death', [...ORC_DEATH_BODY, ...POOF]),
   'bat:flap': decode('bat:flap', BAT_FLAP),
+  'bat:flash': decodeFlash('bat:flash', BAT_FLAP),
   'bat:death': decode('bat:death', [...BAT_DEATH_BODY, ...POOF]),
   'ogre:walk': decode('ogre:walk', OGRE_WALK),
   'ogre:stomp': decode('ogre:stomp', OGRE_STOMP),
+  'ogre:flash': decodeFlash('ogre:flash', OGRE_WALK),
   'ogre:death': decode('ogre:death', OGRE_DEATH),
 } satisfies Record<string, PixelAnimation>;
 
@@ -66,19 +79,42 @@ export interface EnemyArt {
   readonly deathFrameSeconds: number;
   /** World pixels the body floats above its shadow; flyers only. */
   readonly hover?: number;
+  /** White silhouettes of the walk cycle, frame for frame. */
+  readonly flash: AnimationKey;
   /** Played where the enemy reaches the castle. */
   readonly strike?: AnimationKey;
+  /** World pixels the body rises during each strike frame. */
+  readonly strikeLift?: readonly number[];
   /** Shadow width relative to a 16-pixel-wide sprite. */
   readonly shadowScale?: number;
 }
 
 /** Enemies drawn as pixel art; any type missing here falls back to placeholder art. */
 export const ENEMY_ART: Partial<Record<EnemyType, EnemyArt>> = {
-  basic: { walk: 'goblin:walk', death: 'goblin:death', stride: 8, deathFrameSeconds: 0.09 },
-  fast: { walk: 'wolf:run', death: 'wolf:death', stride: 10, deathFrameSeconds: 0.08 },
-  tank: { walk: 'orc:walk', death: 'orc:death', stride: 7, deathFrameSeconds: 0.1 },
+  basic: {
+    walk: 'goblin:walk',
+    flash: 'goblin:flash',
+    death: 'goblin:death',
+    stride: 8,
+    deathFrameSeconds: 0.09,
+  },
+  fast: {
+    walk: 'wolf:run',
+    flash: 'wolf:flash',
+    death: 'wolf:death',
+    stride: 10,
+    deathFrameSeconds: 0.08,
+  },
+  tank: {
+    walk: 'orc:walk',
+    flash: 'orc:flash',
+    death: 'orc:death',
+    stride: 7,
+    deathFrameSeconds: 0.1,
+  },
   flying: {
     walk: 'bat:flap',
+    flash: 'bat:flash',
     death: 'bat:death',
     // Wings beat on their own; the stride only sets the flap rate.
     stride: 6,
@@ -88,10 +124,12 @@ export const ENEMY_ART: Partial<Record<EnemyType, EnemyArt>> = {
   },
   boss: {
     walk: 'ogre:walk',
+    flash: 'ogre:flash',
     death: 'ogre:death',
     stride: 9,
     deathFrameSeconds: 0.14,
     strike: 'ogre:stomp',
+    strikeLift: OGRE_STOMP_LIFT,
     shadowScale: 2,
   },
 };

@@ -5,9 +5,13 @@ import { pixelPerfectScale } from './pixelScale';
 export const LAYERS = [
   'background',
   'map',
+  // Enemy shadows lie on the ground under every tower and enemy, flyers' included.
+  'shadows',
   'towers',
   'enemies',
   'projectiles',
+  // Health bars stay readable above every body, the boss's included.
+  'healthBars',
   'effects',
   'overlay',
 ] as const;
