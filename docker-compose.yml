@@ -20,6 +20,7 @@ services:
 
   api:
     profiles: [app]
+    image: kingdom-defense-api:${IMAGE_TAG:-latest}
     build:
       context: .
       dockerfile: apps/api/Dockerfile
@@ -35,6 +36,7 @@ services:
 
   web:
     profiles: [app]
+    image: kingdom-defense-web:${IMAGE_TAG:-latest}
     build:
       context: .
       dockerfile: apps/web/Dockerfile

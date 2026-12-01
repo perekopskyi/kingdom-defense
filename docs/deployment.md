@@ -76,6 +76,33 @@ The project currently ships as container images only; no hosting target has been
 
 Only the web container needs to be public. Keep `JWT_SECRET` and the database password in the platform's secret store, never in the repository.
 
+### Self-hosted server over SSH
+
+`scripts/deploy.sh` deploys to any Linux machine with Docker that you can reach over SSH:
+
+```bash
+DEPLOY_HOST=user@192.168.0.61 scripts/deploy.sh
+```
+
+It refuses to run with uncommitted changes, builds both images on your machine for `linux/amd64` (`DEPLOY_PLATFORM` to change), tagged with the commit hash, streams them to the server with `docker save | ssh docker load`, copies `docker-compose.yml`, and restarts the stack. Images are built locally on purpose: the web build needs a CPU with WebAssembly SIMD (SSE4.1), which older servers such as Intel Atom boards lack.
+
+One-time server setup:
+
+1. Install Docker with the Compose plugin and add the deploy user to the `docker` group (this grants root-equivalent access).
+2. Create `~/kingdom-defense/.env`, readable only by its owner (`chmod 600`):
+
+   ```text
+   COMPOSE_PROFILES=app
+   WEB_BIND=0.0.0.0
+   WEB_PORT=8080
+   JWT_SECRET=<at least 32 random characters>
+   POSTGRES_PASSWORD=<random>
+   ```
+
+   Generate values on the server, for example `head -c 48 /dev/urandom | base64`. `POSTGRES_PASSWORD` is applied when the database volume is first created; changing it later requires changing it inside Postgres too.
+
+The database lives in the `postgres-data` volume and survives redeploys. Postgres is only reachable from inside the server.
+
 ### Before going public
 
 - Move the auth token from `localStorage` to an httpOnly, `SameSite=Strict` cookie.

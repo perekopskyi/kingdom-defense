@@ -1,6 +1,7 @@
 # syntax=docker/dockerfile:1
 # Build context: repository root (docker build -f apps/api/Dockerfile .)
 
+# Manifests and pnpm, for the target platform (production dependencies are installed here).
 FROM node:22-alpine AS base
 RUN corepack enable
 WORKDIR /repo
@@ -9,8 +10,16 @@ COPY apps/api/package.json apps/api/
 COPY apps/web/package.json apps/web/
 COPY packages/shared/package.json packages/shared/
 
-FROM base AS build
+# The bundle is platform-independent JavaScript, so build it natively on the build machine.
+FROM --platform=$BUILDPLATFORM node:22-alpine AS build
+RUN corepack enable
+WORKDIR /repo
+COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
+COPY apps/api/package.json apps/api/
+COPY apps/web/package.json apps/web/
+COPY packages/shared/package.json packages/shared/
 RUN pnpm install --frozen-lockfile --filter "@kd/api..."
+COPY tsconfig.base.json ./
 COPY packages/shared packages/shared
 COPY apps/api apps/api
 RUN pnpm --filter @kd/api build

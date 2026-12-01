@@ -1,7 +1,9 @@
 # syntax=docker/dockerfile:1
 # Build context: repository root (docker build -f apps/web/Dockerfile .)
 
-FROM node:22-alpine AS build
+# The build output is static files, so build natively on the build machine even when
+# targeting another platform (and avoid building on CPUs without WebAssembly SIMD).
+FROM --platform=$BUILDPLATFORM node:22-alpine AS build
 RUN corepack enable
 WORKDIR /repo
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
