@@ -15,6 +15,8 @@ import { CellHighlight, type CellClickHandler } from './CellHighlight';
 import { AnimationManager } from '../animations/AnimationManager';
 import { EffectsRenderer } from '../effects/EffectsRenderer';
 
+const PIXEL_FONT = '"Pixelify Sans"';
+
 /** Longest real-time step fed to effects, so a background tab does not jump ahead. */
 const MAX_EFFECT_DT = 0.1;
 
@@ -79,6 +81,9 @@ export class PixiRenderer implements Renderer {
   }
 
   static async create(host: HTMLElement, gameplay: Gameplay): Promise<PixiRenderer> {
+    // Floating numbers are drawn with the UI's pixel font; it must be loaded before Pixi
+    // rasterises it, or the numbers fall back to a system font for the whole game.
+    await document.fonts?.load(`700 18px ${PIXEL_FONT}`).catch(() => undefined);
     const app = new Application();
     await app.init({
       autoStart: false,

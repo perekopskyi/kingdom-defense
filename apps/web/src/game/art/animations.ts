@@ -8,6 +8,7 @@ import { OGRE_DEATH, OGRE_STOMP, OGRE_STOMP_LIFT, OGRE_WALK } from './sprites/og
 import { silhouette } from './compose';
 import { ORC_DEATH_BODY, ORC_WALK } from './sprites/orc';
 import { CASTLE_FRAMES, CAVE_FRAMES, DECOR, TREE } from './sprites/map';
+import { EXPLOSION_FRAMES } from './sprites/explosion';
 import { POOF } from './sprites/poof';
 import { ARROW, BOLT, CANNONBALL, VENOM } from './sprites/projectiles';
 import { SHADOW } from './sprites/shadow';
@@ -71,6 +72,7 @@ export const ANIMATIONS = {
   'projectile:bolt': decode('projectile:bolt', BOLT),
   'projectile:venom': decode('projectile:venom', VENOM),
   shadow: decode('shadow', [SHADOW]),
+  explosion: decode('explosion', EXPLOSION_FRAMES),
   'goblin:walk': decode('goblin:walk', GOBLIN_WALK),
   'goblin:flash': decodeFlash('goblin:flash', GOBLIN_WALK),
   'goblin:death': decode('goblin:death', [...GOBLIN_DEATH_BODY, ...POOF]),

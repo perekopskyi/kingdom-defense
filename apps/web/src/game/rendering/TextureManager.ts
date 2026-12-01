@@ -24,14 +24,8 @@ export class TextureManager {
   constructor(private readonly renderer: Renderer) {
     this.bakeAtlas();
     this.bake('pixel', new Graphics().rect(0, 0, 4, 4).fill(0xffffff));
-    this.bake(
-      'spark',
-      new Graphics()
-        .circle(0, 0, 6)
-        .fill({ color: 0xffffff, alpha: 0.35 })
-        .circle(0, 0, 3.5)
-        .fill(0xffffff),
-    );
+    // Square specks: particles are pixels too.
+    this.bake('spark', new Graphics().rect(-4, -4, 8, 8).fill(0xffffff));
     this.bake(
       'ring',
       new Graphics().circle(0, 0, RING_RADIUS).stroke({ width: 6, color: 0xffffff }),

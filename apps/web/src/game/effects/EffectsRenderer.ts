@@ -1,5 +1,6 @@
 import { BitmapText, Container, Sprite, type Texture } from 'pixi.js';
 import { ENEMY_ART, type AnimationKey } from '../art/animations';
+import { PIXEL_SCALE } from '../art/palette';
 import type { World } from '../core/World';
 import type { MapSystem } from '../systems/MapSystem';
 import type { AnimationManager } from '../animations/AnimationManager';
@@ -25,7 +26,7 @@ import {
 } from './particlePresets';
 
 const DAMAGE_STYLE = {
-  fontFamily: 'system-ui, sans-serif',
+  fontFamily: "'Pixelify Sans', system-ui, sans-serif",
   fontSize: 18,
   fontWeight: '700',
   fill: 0xffffff,
@@ -34,6 +35,7 @@ const DAMAGE_STYLE = {
 
 /** How long each frame of a boss's castle strike stays on screen. */
 const STRIKE_FRAME_SECONDS = 0.12;
+const EXPLOSION_FRAME_SECONDS = 0.06;
 
 /** Seconds between bubble puffs over poisoned enemies. */
 const POISON_BUBBLE_INTERVAL = 0.2;
@@ -167,6 +169,9 @@ export class EffectsRenderer {
         }
       }),
       events.on('projectileExploded', ({ x, y, radius }) => {
+        // The drawn blast spans the splash radius (explosion art is 16 art pixels wide).
+        const scale = Math.max(1, Math.round((radius * 2) / (16 * PIXEL_SCALE)));
+        this.playFrames({ x, y }, 'explosion', 1, EXPLOSION_FRAME_SECONDS, { scale });
         this.particles.burst(x, y, EXPLOSION);
         this.particles.burst(x, y, SMOKE);
         this.ring({ x, y }, 8, radius, 0xffb060, 0.35);
@@ -260,13 +265,18 @@ export class EffectsRenderer {
     key: AnimationKey,
     facing: number,
     frameSeconds: number,
-    { lift = [], drop = 0 }: { lift?: readonly number[] | undefined; drop?: number } = {},
+    {
+      lift = [],
+      drop = 0,
+      scale = 1,
+    }: { lift?: readonly number[] | undefined; drop?: number; scale?: number } = {},
   ): void {
     const sprite = this.ghosts.acquire();
     if (!sprite) return;
     const frames = this.textures.getFrames(key);
     showGhost(sprite, frames[0]!, at);
-    sprite.scale.x = facing;
+    // Whole-number scales keep every art pixel the same size.
+    sprite.scale.set(facing * scale, scale);
     const playhead = { frame: 0 };
     const place = (frame: number): void => {
       const raise = lift[Math.min(frame, lift.length - 1)] ?? 0;
