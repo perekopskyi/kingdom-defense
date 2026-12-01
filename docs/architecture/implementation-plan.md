@@ -48,9 +48,9 @@ Deliverable: one tower type kills one enemy type. See [engine architecture](engi
 
 GSAP effects (build, upgrade, hit, death, damage numbers, boss intro, UI transitions), particle pools, sound, responsive layout.
 
-## Phase 5 — Backend
+## Phase 5 — Backend (done)
 
-Fastify + Drizzle + PostgreSQL: auth (JWT), player profile, game sessions, completion with basic validation, leaderboard, statistics. Docker Compose for Postgres.
+Fastify + Drizzle + PostgreSQL: auth (JWT), player profile, game sessions, completion with basic validation, leaderboard, statistics. Docker Compose for Postgres. See [backend architecture](backend.md).
 
 ## Phase 6 — Testing and delivery
 

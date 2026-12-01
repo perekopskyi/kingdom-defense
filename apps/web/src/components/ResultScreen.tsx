@@ -2,6 +2,7 @@ import { useRef } from 'react';
 import gsap from 'gsap';
 import { useGameStore } from '../stores/gameStore';
 import { useGsap } from './useGsap';
+import { ScoreStatus } from './ScoreStatus';
 
 interface Props {
   title: string;
@@ -61,6 +62,7 @@ export function ResultScreen({ title, message, tone, onPlayAgain, onMenu }: Prop
             {health}/{max}
           </dd>
         </dl>
+        <ScoreStatus />
         <div className="menu-actions">
           <button type="button" className="primary" onClick={onPlayAgain} autoFocus>
             Play again

@@ -4,6 +4,13 @@ import type { TowerType } from '../game/config/towers';
 import type { TowerInfo } from '../game/systems/TowerSystem';
 import { ECONOMY } from '../game/config/economy';
 
+export type ScoreSave =
+  | { state: 'idle' }
+  | { state: 'saving' }
+  | { state: 'saved'; score: number }
+  | { state: 'signed-out' }
+  | { state: 'error'; message: string };
+
 /**
  * UI-facing snapshot of the game, written by GameController from engine events.
  * Coarse values only: per-entity state (enemies, projectiles) never goes here.
@@ -21,6 +28,8 @@ export interface GameUiState {
   selectedTower: TowerInfo | null;
   /** Increments each time a boss spawns; the UI plays a warning when it changes. */
   bossAlert: number;
+  /** Whether the finished game's result reached the server. */
+  scoreSave: ScoreSave;
 }
 
 export const initialGameUiState: GameUiState = {
@@ -35,6 +44,7 @@ export const initialGameUiState: GameUiState = {
   buildType: null,
   selectedTower: null,
   bossAlert: 0,
+  scoreSave: { state: 'idle' },
 };
 
 export const useGameStore = create<GameUiState>()(() => initialGameUiState);

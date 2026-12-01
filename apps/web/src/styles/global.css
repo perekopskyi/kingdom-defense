@@ -471,3 +471,109 @@ button.icon {
     font-size: 14px;
   }
 }
+
+/* Phase 5: account, dialogs, leaderboard */
+
+.muted {
+  color: var(--muted);
+}
+
+.account {
+  margin: 16px 0 0;
+  color: var(--muted);
+  font-size: 14px;
+}
+
+button.link {
+  padding: 0;
+  background: none;
+  color: var(--accent);
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.modal {
+  width: min(420px, calc(100vw - 32px));
+  max-height: calc(100vh - 32px);
+  padding: 20px 24px;
+  color: var(--text);
+  text-align: left;
+}
+
+.modal::backdrop {
+  background: rgb(0 0 0 / 55%);
+}
+
+.form {
+  display: grid;
+  gap: 12px;
+  margin-top: 16px;
+}
+
+.form label {
+  display: grid;
+  gap: 4px;
+  color: var(--muted);
+  font-size: 14px;
+}
+
+.form input {
+  padding: 8px 10px;
+  border: 1px solid rgb(255 255 255 / 20%);
+  border-radius: 6px;
+  background: rgb(0 0 0 / 30%);
+  color: var(--text);
+  font: inherit;
+}
+
+.form input:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+.form-error {
+  margin: 0;
+  color: #ff9a8a;
+}
+
+.leaderboard {
+  width: 100%;
+  margin-top: 12px;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+
+.leaderboard th,
+.leaderboard td {
+  padding: 6px 8px;
+  border-bottom: 1px solid rgb(255 255 255 / 10%);
+  text-align: left;
+}
+
+.leaderboard th {
+  color: var(--muted);
+  font-weight: 600;
+}
+
+.leaderboard td:last-child,
+.leaderboard th:last-child {
+  text-align: right;
+}
+
+.leaderboard tr[aria-current] td {
+  color: var(--accent);
+  font-weight: 700;
+}
+
+.player-stats {
+  margin-top: 16px;
+}
+
+.score-status {
+  margin: 0 0 16px;
+}
+
+.score-status.saved {
+  color: var(--gold);
+}

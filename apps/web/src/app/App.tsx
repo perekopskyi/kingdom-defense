@@ -12,6 +12,7 @@ import { WaveBanner } from '../components/WaveBanner';
 import { BossBanner } from '../components/BossBanner';
 import { useGameStore } from '../stores/gameStore';
 import type { GameController } from './GameController';
+import { restoreSession } from './auth';
 
 export function App() {
   const controllerRef = useRef<GameController | null>(null);
@@ -19,9 +20,17 @@ export function App() {
   const game = () => controllerRef.current;
 
   useEffect(() => {
+    void restoreSession();
+  }, []);
+
+  useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
-      if (event.target instanceof HTMLElement && event.target.closest('button, input')) {
-        if (event.code === 'Space' || event.code === 'Enter') return;
+      if (event.target instanceof HTMLElement) {
+        // Typing in a form or a dialog must not trigger game shortcuts.
+        if (event.target.closest('input, textarea, select, dialog')) return;
+        if (event.target.closest('button') && (event.code === 'Space' || event.code === 'Enter')) {
+          return;
+        }
       }
       if (controllerRef.current?.handleKey(event.code)) event.preventDefault();
     };

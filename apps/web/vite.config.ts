@@ -3,7 +3,12 @@ import react from '@vitejs/plugin-react';
 
 export default defineConfig({
   plugins: [react()],
-  server: { port: 5180, strictPort: true },
+  server: {
+    port: 5180,
+    strictPort: true,
+    // The API runs separately (pnpm --filter @kd/api dev); same-origin calls avoid CORS.
+    proxy: { '/api': 'http://localhost:3000' },
+  },
   build: {
     rolldownOptions: {
       output: {

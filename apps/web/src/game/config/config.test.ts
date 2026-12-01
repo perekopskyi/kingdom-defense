@@ -62,3 +62,13 @@ describe('game configuration', () => {
     }
   });
 });
+
+describe('shared constants stay in sync with the game config', () => {
+  it('matches enemy counts per wave and base health', async () => {
+    const shared = await import('@kd/shared');
+    expect(WAVES.map((w) => w.groups.reduce((sum, g) => sum + g.count, 0))).toEqual(
+      shared.ENEMIES_PER_WAVE,
+    );
+    expect(ECONOMY.baseHealth).toBe(shared.MAX_BASE_HEALTH);
+  });
+});
