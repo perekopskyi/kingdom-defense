@@ -39,7 +39,8 @@ services:
       context: .
       dockerfile: apps/web/Dockerfile
     ports:
-      - '127.0.0.1:${WEB_PORT:-8080}:8080'
+      # WEB_BIND=0.0.0.0 exposes the game to the network; Postgres always stays on localhost.
+      - '${WEB_BIND:-127.0.0.1}:${WEB_PORT:-8080}:8080'
     depends_on:
       api:
         condition: service_healthy

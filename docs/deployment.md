@@ -63,7 +63,7 @@ The API applies database migrations on start. nginx sets long-lived caching for 
 JWT_SECRET="$(openssl rand -base64 48)" docker compose --profile app up --build
 ```
 
-Open <http://localhost:8080>. Set `WEB_PORT` to use another port and `POSTGRES_PASSWORD` to change the database password.
+Open <http://localhost:8080>. Set `WEB_PORT` to use another port, `WEB_BIND=0.0.0.0` to make the game reachable from other machines (it binds to localhost by default), and `POSTGRES_PASSWORD` to change the database password. Compose also reads these from a `.env` file next to `docker-compose.yml`.
 
 ## Deploying
 
