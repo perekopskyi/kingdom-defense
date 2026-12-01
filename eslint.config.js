@@ -26,6 +26,8 @@ export default tseslint.config(
       'apps/web/src/game/core/**',
       'apps/web/src/game/systems/**',
       'apps/web/src/game/config/**',
+      'apps/web/src/game/components/**',
+      'apps/web/src/game/entities/**',
     ],
     rules: {
       'no-restricted-imports': [

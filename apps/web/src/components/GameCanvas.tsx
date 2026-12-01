@@ -1,7 +1,7 @@
 import { useEffect, useRef, type RefObject } from 'react';
 import { GameEngine } from '../game/core/GameEngine';
 import { browserFrameScheduler } from '../game/core/GameLoop';
-import { DEFAULT_MAP } from '../game/config/map';
+import { createGameplay } from '../game/core/createGameplay';
 import { PixiRenderer } from '../game/rendering/PixiRenderer';
 import { useGameStore } from '../stores/gameStore';
 
@@ -18,24 +18,37 @@ export function GameCanvas({ engineRef }: Props) {
     if (!host) return;
     let cancelled = false;
     let engine: GameEngine | null = null;
-    let unsubscribe: (() => void) | null = null;
+    const cleanups: (() => void)[] = [];
+    const gameplay = createGameplay();
 
-    void PixiRenderer.create(host, DEFAULT_MAP).then((renderer) => {
+    void PixiRenderer.create(host, gameplay).then((renderer) => {
       if (cancelled) {
         renderer.destroy();
         return;
       }
-      engine = new GameEngine({ scheduler: browserFrameScheduler, renderer });
-      const { setGameState } = useGameStore.getState();
-      setGameState(engine.state);
-      unsubscribe = engine.onStateChange((next) => setGameState(next));
-      engine.start();
-      engineRef.current = engine;
+      const game = new GameEngine({ scheduler: browserFrameScheduler, renderer, gameplay });
+      engine = game;
+      renderer.onCellClick = (cell) => game.placeTower('archer', cell);
+
+      // Bridge: only coarse, infrequent values go to the UI store.
+      const store = useGameStore.getState();
+      const { world } = gameplay;
+      store.setGameState(game.state);
+      store.setBaseHealth(world.baseHealth, world.maxBaseHealth);
+      cleanups.push(
+        game.onStateChange((next) => store.setGameState(next)),
+        world.events.on('enemyReachedBase', ({ baseHealth }) =>
+          store.setBaseHealth(baseHealth, world.maxBaseHealth),
+        ),
+      );
+
+      game.start();
+      engineRef.current = game;
     });
 
     return () => {
       cancelled = true;
-      unsubscribe?.();
+      for (const cleanup of cleanups) cleanup();
       engine?.destroy();
       engineRef.current = null;
     };

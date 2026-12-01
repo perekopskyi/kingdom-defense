@@ -9,6 +9,8 @@ import { useGameStore } from '../stores/gameStore';
 export function App() {
   const engineRef = useRef<GameEngine | null>(null);
   const gameState = useGameStore((s) => s.gameState);
+  const baseHealth = useGameStore((s) => s.baseHealth);
+  const maxBaseHealth = useGameStore((s) => s.maxBaseHealth);
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
@@ -24,11 +26,16 @@ export function App() {
       {gameState === GameState.Menu ? (
         <MainMenu onStart={() => engineRef.current?.startGame()} />
       ) : (
-        <GameControls
-          gameState={gameState}
-          onStartWave={() => engineRef.current?.startWave()}
-          onTogglePause={() => engineRef.current?.togglePause()}
-        />
+        <>
+          <p className="hint">Click a free grass cell to build an Archer Tower</p>
+          <GameControls
+            gameState={gameState}
+            baseHealth={baseHealth}
+            maxBaseHealth={maxBaseHealth}
+            onStartWave={() => engineRef.current?.startWave()}
+            onTogglePause={() => engineRef.current?.togglePause()}
+          />
+        </>
       )}
     </main>
   );

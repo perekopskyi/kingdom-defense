@@ -1,8 +1,11 @@
 import { Application } from 'pixi.js';
 import type { Renderer } from '../core/GameEngine';
-import type { MapConfig } from '../config/map';
+import type { Gameplay } from '../core/createGameplay';
 import { SceneManager } from './SceneManager';
 import { drawMap } from './MapRenderer';
+import { TextureManager } from './TextureManager';
+import { EntityRenderer } from './EntityRenderer';
+import { CellHighlight, type CellClickHandler } from './CellHighlight';
 
 /**
  * PixiJS implementation of the engine's Renderer port.
@@ -10,20 +13,30 @@ import { drawMap } from './MapRenderer';
  */
 export class PixiRenderer implements Renderer {
   private readonly resizeObserver: ResizeObserver;
+  private readonly entities: EntityRenderer;
+  private readonly highlight: CellHighlight;
   private destroyed = false;
 
   private constructor(
     private readonly app: Application,
     private readonly scene: SceneManager,
+    private readonly textures: TextureManager,
     private readonly host: HTMLElement,
-    private readonly map: MapConfig,
+    private readonly gameplay: Gameplay,
   ) {
+    this.entities = new EntityRenderer(gameplay.world, scene, textures);
+    this.highlight = new CellHighlight(
+      gameplay.map,
+      scene.world,
+      scene.layer('map'),
+      scene.layer('overlay'),
+    );
     this.resizeObserver = new ResizeObserver(() => this.resize());
     this.resizeObserver.observe(host);
     this.resize();
   }
 
-  static async create(host: HTMLElement, map: MapConfig): Promise<PixiRenderer> {
+  static async create(host: HTMLElement, gameplay: Gameplay): Promise<PixiRenderer> {
     const app = new Application();
     await app.init({
       autoStart: false,
@@ -38,30 +51,34 @@ export class PixiRenderer implements Renderer {
     host.appendChild(app.canvas);
 
     const scene = new SceneManager(app.stage);
-    drawMap(scene.layer('map'), map);
-    return new PixiRenderer(app, scene, host, map);
+    drawMap(scene.layer('map'), gameplay.map.config);
+    const textures = new TextureManager(app.renderer);
+    return new PixiRenderer(app, scene, textures, host, gameplay);
+  }
+
+  set onCellClick(handler: CellClickHandler | null) {
+    this.highlight.onCellClick = handler;
   }
 
   render(_alpha: number): void {
-    if (!this.destroyed) this.app.render();
+    if (this.destroyed) return;
+    this.entities.sync();
+    this.app.render();
   }
 
   destroy(): void {
     if (this.destroyed) return;
     this.destroyed = true;
     this.resizeObserver.disconnect();
-    this.app.destroy({ removeView: true }, { children: true, texture: true });
+    this.app.destroy({ removeView: true }, { children: true });
+    this.textures.destroy();
   }
 
   private resize(): void {
     const width = Math.max(this.host.clientWidth, 1);
     const height = Math.max(this.host.clientHeight, 1);
     this.app.renderer.resize(width, height);
-    this.scene.fit(
-      width,
-      height,
-      this.map.cols * this.map.cellSize,
-      this.map.rows * this.map.cellSize,
-    );
+    const { map } = this.gameplay;
+    this.scene.fit(width, height, map.width, map.height);
   }
 }

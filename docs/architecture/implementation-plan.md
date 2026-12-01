@@ -12,7 +12,7 @@ This plan turns the Kingdom Defense technical specification into small, verifiab
 - **Fixed timestep.** Simulation steps at 60 Hz with an accumulator; rendering runs once per animation frame and may interpolate.
 - **Config as data.** Towers, enemies, waves and map layout live in `game/config` and are validated by tests.
 
-## Phase 1 — Project setup
+## Phase 1 — Project setup (done)
 
 Scope: monorepo, TypeScript, Vite, React, PixiJS, GSAP, Zustand, ESLint, Prettier, Vitest, initial `GameEngine`.
 
@@ -23,17 +23,17 @@ Acceptance criteria:
 - `GameStateMachine` allows only the transitions defined in the spec (unit tested).
 - `GameEngine` starts, pauses, resumes and stops the loop (unit tested).
 
-## Phase 2 — Core engine
+## Phase 2 — Core engine (done)
 
 1. `MapSystem`: grid, path cells, buildable validation, path waypoints in world space.
 2. Entity store and components (`Position`, `Health`, `Movement`, `Attack`, `Target`).
 3. `EnemySystem`: spawn and follow path; reaching the base damages it.
 4. `TowerSystem`: place tower on a buildable cell.
-5. `CombatSystem`: target selection (first / nearest), armor, damage.
+5. `CombatSystem`: target selection ("first" strategy), armor, damage.
 6. `ProjectileSystem`: pooled projectiles, homing movement, hit detection.
 7. Pixi renderer for map, towers, enemies, projectiles with sprite pools.
 
-Deliverable: one tower type kills one enemy type.
+Deliverable: one tower type kills one enemy type. Enemies come from a temporary `PrototypeSpawner`; towers are free until the economy lands. See [engine architecture](engine.md).
 
 ## Phase 3 — MVP gameplay
 

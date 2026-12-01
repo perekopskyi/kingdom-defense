@@ -1,11 +1,15 @@
-import { GameState } from '@kd/shared';
+import { GameState, type GridPoint } from '@kd/shared';
+import type { TowerType } from '../config/towers';
+import type { PlacementResult } from '../systems/TowerSystem';
+import type { Gameplay } from './createGameplay';
 import { GameLoop, type FrameScheduler } from './GameLoop';
 import { GameStateMachine, type StateChangeListener } from './GameStateMachine';
 
-/** A unit of simulation logic advanced once per fixed step. */
-export interface GameSystem {
-  update(dtSeconds: number): void;
-}
+export type { GameSystem } from './GameSystem';
+
+export type PlaceTowerResult = PlacementResult | { ok: false; reason: 'not-allowed' };
+
+const BUILD_STATES: ReadonlySet<GameState> = new Set([GameState.Preparing, GameState.Playing]);
 
 /** Read-only view of the world. Implemented by the PixiJS layer, or a no-op in tests. */
 export interface Renderer {
@@ -16,7 +20,7 @@ export interface Renderer {
 export interface GameEngineDeps {
   scheduler: FrameScheduler;
   renderer: Renderer;
-  systems?: readonly GameSystem[];
+  gameplay: Gameplay;
   stateMachine?: GameStateMachine;
   stepMs?: number;
 }
@@ -25,14 +29,14 @@ export interface GameEngineDeps {
 export class GameEngine {
   private readonly loop: GameLoop;
   private readonly renderer: Renderer;
-  private readonly systems: readonly GameSystem[];
+  readonly gameplay: Gameplay;
   readonly stateMachine: GameStateMachine;
   private elapsedSeconds = 0;
   private unsubscribe: (() => void) | null;
 
   constructor(deps: GameEngineDeps) {
     this.renderer = deps.renderer;
-    this.systems = deps.systems ?? [];
+    this.gameplay = deps.gameplay;
     this.stateMachine = deps.stateMachine ?? new GameStateMachine();
     this.loop = new GameLoop({
       scheduler: deps.scheduler,
@@ -49,7 +53,7 @@ export class GameEngine {
     return this.stateMachine.state;
   }
 
-  /** Simulated time in seconds; does not advance while paused. */
+  /** Simulated wave time in seconds; advances only while PLAYING. */
   get time(): number {
     return this.elapsedSeconds;
   }
@@ -72,6 +76,12 @@ export class GameEngine {
   /** PREPARING → PLAYING: the next wave starts. */
   startWave(): void {
     this.stateMachine.transition(GameState.Playing);
+  }
+
+  /** Builds a tower while the player is allowed to (PREPARING or PLAYING). */
+  placeTower(type: TowerType, cell: GridPoint): PlaceTowerResult {
+    if (!BUILD_STATES.has(this.state)) return { ok: false, reason: 'not-allowed' };
+    return this.gameplay.towers.place(type, cell);
   }
 
   pause(): void {
@@ -99,7 +109,8 @@ export class GameEngine {
   }
 
   private readonly update = (dtSeconds: number): void => {
+    if (this.state !== GameState.Playing) return;
     this.elapsedSeconds += dtSeconds;
-    for (const system of this.systems) system.update(dtSeconds);
+    for (const system of this.gameplay.systems) system.update(dtSeconds);
   };
 }
