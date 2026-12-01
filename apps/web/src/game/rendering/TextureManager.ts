@@ -106,10 +106,11 @@ export class TextureManager {
 
   /**
    * A one-off pixel-art image too big for the shared atlas (e.g. the map ground), upscaled
-   * by PIXEL_SCALE with hard edges. The manager owns it and frees it on destroy.
+   * by `scale` with hard edges. Pass 1 and scale the sprite instead to keep a big image
+   * small in memory. The manager owns it and frees it on destroy.
    */
-  bakeImage(image: PixelAnimation): Texture {
-    const atlas = packAtlas({ image }, PIXEL_SCALE, image.width * PIXEL_SCALE + 8);
+  bakeImage(image: PixelAnimation, scale = PIXEL_SCALE): Texture {
+    const atlas = packAtlas({ image }, scale, image.width * scale + 8);
     const base = canvasTexture(atlas);
     this.images.push(base);
     const [rect] = atlas.frames.image;

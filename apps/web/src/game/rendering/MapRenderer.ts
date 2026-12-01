@@ -1,19 +1,15 @@
 import { Container, Sprite } from 'pixi.js';
 import type { GridPoint } from '@kd/shared';
-import { DECOR_KINDS } from '../art/animations';
-import { groundRows } from '../art/ground';
-import { PALETTE } from '../art/palette';
+import { decorLayout, groundRows, type Prop } from '../art/ground';
+import { PALETTE, PIXEL_SCALE } from '../art/palette';
 import { decodeFrame } from '../art/pixelArt';
 import { hashString, seededRandom } from '../art/random';
 import type { World } from '../core/World';
 import type { MapSystem } from '../systems/MapSystem';
 import type { TextureManager } from './TextureManager';
 
-/** Share of grass cells that get a small prop, and of those that get a tree instead. */
-const DECOR_CHANCE = 0.28;
-const TREE_CHANCE = 0.06;
-/** Largest nudge of a prop inside its cell, in world pixels (whole art pixels). */
-const DECOR_JITTER = 12;
+/** Art pixels per cell side. */
+const ART_CELL = 16;
 const CAVE_FPS = 6;
 const FLAG_FPS = 3;
 const CASTLE_FLASH_SECONDS = 0.12;
@@ -38,6 +34,10 @@ export class MapView {
     mapLayer: Container,
     unitsLayer: Container,
   ) {
+    const size = map.cellSize;
+    if (size !== ART_CELL * PIXEL_SCALE) {
+      throw new Error(`Map art needs ${ART_CELL * PIXEL_SCALE}px cells, got ${size}`);
+    }
     const random = seededRandom(hashString(map.config.id));
     const layout = {
       cols: map.cols,
@@ -45,14 +45,16 @@ export class MapView {
       isPath: (cell: GridPoint) => map.isPathCell(cell),
       isInBounds: (cell: GridPoint) => map.isInBounds(cell),
     };
-    const ground = textures.bakeImage(decodeFrame(groundRows(layout, random), PALETTE, 'ground'));
+    // Baked at one texel per art pixel and scaled up here: 16× less memory, same look.
+    const ground = new Sprite({
+      texture: textures.bakeImage(decodeFrame(groundRows(layout, random), PALETTE, 'ground'), 1),
+      label: 'ground',
+    });
+    ground.scale.set(PIXEL_SCALE);
     const props = new Container({ label: 'props' });
-    mapLayer.addChild(new Sprite({ texture: ground, label: 'ground' }), props);
-    for (let row = 0; row < map.rows; row++) {
-      for (let col = 0; col < map.cols; col++) {
-        const cell = { col, row };
-        if (!map.isPathCell(cell)) this.placeProp(cell, random, props);
-      }
+    mapLayer.addChild(ground, props);
+    for (const prop of decorLayout(layout, random)) {
+      this.props.set(`${prop.cell.col},${prop.cell.row}`, this.addProp(prop, props, unitsLayer));
     }
 
     const { waypoints } = map.config;
@@ -66,6 +68,8 @@ export class MapView {
         this.pendingCastleHit = true;
       }),
       world.events.on('reset', () => {
+        this.pendingCastleHit = false;
+        this.castleHitUntil = -1;
         for (const prop of this.props.values()) prop.visible = true;
       }),
     );
@@ -95,29 +99,30 @@ export class MapView {
     this.cleanups.length = 0;
   }
 
-  private placeProp(cell: GridPoint, random: () => number, layer: Container): void {
-    const roll = random();
-    if (roll >= DECOR_CHANCE) return;
+  private addProp(prop: Prop, mapLayer: Container, unitsLayer: Container): Sprite {
     const size = this.map.cellSize;
-    const above = { col: cell.col, row: cell.row - 1 };
-    // A tree's crown fills the cell above, so never over the path or off the map.
-    const tree = roll < TREE_CHANCE && this.map.isInBounds(above) && !this.map.isPathCell(above);
-    let prop: Sprite;
-    if (tree) {
-      prop = this.sprite('tree', cell.col * size, (cell.row + 1) * size);
-      prop.anchor.set(0, 1);
-    } else {
-      const kind = DECOR_KINDS[Math.floor(random() * DECOR_KINDS.length)]!;
-      const nudge = () => Math.round((random() * 2 - 1) * (DECOR_JITTER / 4)) * 4;
-      prop = this.sprite(`decor:${kind}`, cell.col * size + nudge(), cell.row * size + nudge());
-      if (random() < 0.5) {
-        // Mirror for variety, keeping it in its cell.
-        prop.scale.x = -1;
-        prop.x += size;
-      }
+    const x = prop.cell.col * size;
+    const y = prop.cell.row * size;
+    if (prop.kind === 'tree') {
+      // Trees stand with the towers and enemies, so one built in the cell above stands
+      // behind the crown.
+      const tree = this.sprite('tree', x, y + size);
+      tree.anchor.set(0, 1);
+      tree.zIndex = y + size;
+      unitsLayer.addChild(tree);
+      return tree;
     }
-    this.props.set(`${cell.col},${cell.row}`, prop);
-    layer.addChild(prop);
+    const sprite = this.sprite(
+      `decor:${prop.kind}`,
+      x + prop.dx * PIXEL_SCALE,
+      y + prop.dy * PIXEL_SCALE,
+    );
+    if (prop.mirrored) {
+      sprite.scale.x = -1;
+      sprite.x += size;
+    }
+    mapLayer.addChild(sprite);
+    return sprite;
   }
 
   private setPropVisible(cell: GridPoint, visible: boolean): void {

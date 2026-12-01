@@ -30,7 +30,9 @@ export class CellHighlight {
     inputLayer: Container,
     overlay: Container,
   ) {
-    overlay.addChild(this.grid, this.graphics);
+    // The grid lies on the ground, under towers and enemies; the hover highlight sits on top.
+    inputLayer.addChild(this.grid);
+    overlay.addChild(this.graphics);
     this.drawGrid();
     inputLayer.eventMode = 'static';
     inputLayer.cursor = 'pointer';
@@ -56,7 +58,8 @@ export class CellHighlight {
     const g = this.grid;
     for (let col = 1; col < cols; col++) g.moveTo(col * size, 0).lineTo(col * size, rows * size);
     for (let row = 1; row < rows; row++) g.moveTo(0, row * size).lineTo(cols * size, row * size);
-    g.stroke({ width: 2, color: 0x1e140c, alpha: 0.18 });
+    // One device pixel wide at any zoom, so it never blurs or vanishes on small screens.
+    g.stroke({ width: 1, pixelLine: true, color: 0x1e140c, alpha: 0.25 });
   }
 
   private cellAt(event: FederatedPointerEvent): GridPoint | null {
