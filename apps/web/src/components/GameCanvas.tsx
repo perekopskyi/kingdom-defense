@@ -36,7 +36,12 @@ export function GameCanvas({ controllerRef }: Props) {
         renderer.destroy();
         return;
       }
-      engine = new GameEngine({ scheduler: browserFrameScheduler, renderer, gameplay });
+      engine = new GameEngine({
+        scheduler: browserFrameScheduler,
+        renderer,
+        gameplay,
+        ...(scenario.nextWaveDelay !== null && { nextWaveDelay: scenario.nextWaveDelay }),
+      });
       controller = new GameController(engine, renderer, new SoundManager(audio));
       reporter = new SessionReporter(engine, api);
       if (scenario.speed) controller.setSpeed(scenario.speed);

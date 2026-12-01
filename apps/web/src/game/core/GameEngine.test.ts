@@ -80,6 +80,47 @@ describe('GameEngine', () => {
     expect(gameplay.waves.currentWave).toBe(2);
   });
 
+  it('counts down after a cleared wave and then starts the next one on its own', () => {
+    const { engine, gameplay, run } = setup();
+    const shown: (number | null)[] = [];
+    engine.onCountdown((seconds) => shown.push(seconds));
+    engine.startGame();
+    engine.startWave();
+    run(1);
+    expect(engine.nextWaveIn).toBeNull();
+    killAll(gameplay);
+    run(0.1);
+    expect(engine.nextWaveIn).toBe(20);
+    run(15);
+    expect(engine.state).toBe(GameState.Preparing);
+    expect(engine.nextWaveIn).toBe(5);
+    run(5.1);
+    expect(engine.state).toBe(GameState.Playing);
+    expect(gameplay.waves.currentWave).toBe(2);
+    expect(engine.nextWaveIn).toBeNull();
+    expect(shown.slice(0, 3)).toEqual([20, 19, 18]);
+    expect(shown.at(-1)).toBeNull();
+  });
+
+  it('stops the countdown while paused and clears it when the player starts the wave', () => {
+    const { engine, gameplay, run } = setup();
+    engine.startGame();
+    expect(engine.nextWaveIn).toBeNull();
+    run(30);
+    expect(engine.state).toBe(GameState.Preparing);
+    engine.startWave();
+    run(1);
+    killAll(gameplay);
+    run(3);
+    const left = engine.nextWaveIn;
+    engine.pause();
+    run(30);
+    expect(engine.nextWaveIn).toBe(left);
+    engine.resume();
+    engine.startWave();
+    expect(engine.nextWaveIn).toBeNull();
+  });
+
   it('declares VICTORY after the last wave is cleared', () => {
     const { engine, gameplay, run } = setup();
     engine.startGame();

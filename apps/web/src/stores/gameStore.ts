@@ -31,6 +31,8 @@ export interface GameUiState {
   /** Whether the finished game's result reached the server. */
   scoreSave: ScoreSave;
   speed: number;
+  /** Whole seconds until the next wave starts on its own, or null when none is due. */
+  nextWaveIn: number | null;
 }
 
 export const initialGameUiState: GameUiState = {
@@ -47,6 +49,7 @@ export const initialGameUiState: GameUiState = {
   bossAlert: 0,
   scoreSave: { state: 'idle' },
   speed: 1,
+  nextWaveIn: null,
 };
 
 export const useGameStore = create<GameUiState>()(() => initialGameUiState);
