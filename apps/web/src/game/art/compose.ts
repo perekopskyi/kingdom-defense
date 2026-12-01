@@ -50,3 +50,20 @@ export function scale2(rows: FrameRows): string[] {
     return [wide, wide];
   });
 }
+
+/** Draws `top` over `base` at (`row`, `col`); transparent pixels of `top` let `base` show. */
+export function overlay(base: FrameRows, top: FrameRows, row = 0, col = 0): string[] {
+  return base.map((line, y) => {
+    const over = top[y - row];
+    if (over === undefined) return line;
+    if (col < 0 || col + over.length > line.length) {
+      throw new Error(`overlay: row ${y - row} does not fit at column ${col}`);
+    }
+    return [...line]
+      .map((char, x) => {
+        const o = over[x - col];
+        return o === undefined || o === TRANSPARENT ? char : o;
+      })
+      .join('');
+  });
+}

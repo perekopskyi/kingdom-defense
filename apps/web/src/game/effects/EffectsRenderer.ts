@@ -141,6 +141,7 @@ export class EffectsRenderer {
       events.on('projectileFired', ({ projectile }) => {
         const view = this.entities.towerView(projectile.sourceTowerId);
         if (!view) return;
+        view.fire();
         this.animations.killTweensOf(view.body.scale);
         this.animations.fromTo(
           view.body.scale,

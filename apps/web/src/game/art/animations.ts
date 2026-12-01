@@ -1,4 +1,5 @@
 import type { EnemyType } from '../config/enemies';
+import type { ProjectileVisual, TowerType } from '../config/towers';
 import { PALETTE } from './palette';
 import { decodeAnimation, type FrameRows, type PixelAnimation } from './pixelArt';
 import { BAT_DEATH_BODY, BAT_FLAP } from './sprites/bat';
@@ -6,14 +7,40 @@ import { GOBLIN_DEATH_BODY, GOBLIN_WALK } from './sprites/goblin';
 import { OGRE_DEATH, OGRE_STOMP, OGRE_WALK } from './sprites/ogre';
 import { ORC_DEATH_BODY, ORC_WALK } from './sprites/orc';
 import { POOF } from './sprites/poof';
+import { ARROW, BOLT, CANNONBALL, VENOM } from './sprites/projectiles';
 import { SHADOW } from './sprites/shadow';
+import { TOWER_LEVELS, towerIdle, towerShot, type TowerLevel } from './sprites/towers';
 import { WOLF_DEATH_BODY, WOLF_RUN } from './sprites/wolf';
 
 const decode = (label: string, frames: readonly FrameRows[]) =>
   decodeAnimation(frames, PALETTE, label);
 
+const TOWER_TYPES: readonly TowerType[] = ['archer', 'cannon', 'mage', 'poison'];
+
+type TowerAnimationKey = `tower:${TowerType}:${TowerLevel}:${'idle' | 'shot'}`;
+
+const TOWER_ANIMATIONS = Object.fromEntries(
+  TOWER_TYPES.flatMap((type) =>
+    TOWER_LEVELS.flatMap((level) => [
+      [
+        `tower:${type}:${level}:idle`,
+        decode(`tower:${type}:${level}:idle`, towerIdle(type, level)),
+      ],
+      [
+        `tower:${type}:${level}:shot`,
+        decode(`tower:${type}:${level}:shot`, towerShot(type, level)),
+      ],
+    ]),
+  ),
+) as Record<TowerAnimationKey, PixelAnimation>;
+
 /** Every pixel-art animation in the game, decoded once at start-up. */
 export const ANIMATIONS = {
+  ...TOWER_ANIMATIONS,
+  'projectile:arrow': decode('projectile:arrow', ARROW),
+  'projectile:cannonball': decode('projectile:cannonball', CANNONBALL),
+  'projectile:bolt': decode('projectile:bolt', BOLT),
+  'projectile:venom': decode('projectile:venom', VENOM),
   shadow: decode('shadow', [SHADOW]),
   'goblin:walk': decode('goblin:walk', GOBLIN_WALK),
   'goblin:death': decode('goblin:death', [...GOBLIN_DEATH_BODY, ...POOF]),
@@ -67,4 +94,21 @@ export const ENEMY_ART: Partial<Record<EnemyType, EnemyArt>> = {
     strike: 'ogre:stomp',
     shadowScale: 2,
   },
+};
+
+/** Tower animation for a level; levels past the drawn ones reuse the highest art. */
+export function towerAnimation(
+  type: TowerType,
+  level: number,
+  kind: 'idle' | 'shot',
+): AnimationKey {
+  const drawn = Math.min(Math.max(level, 1), TOWER_LEVELS.length) as TowerLevel;
+  return `tower:${type}:${drawn}:${kind}`;
+}
+
+export const PROJECTILE_ART: Readonly<Record<ProjectileVisual, AnimationKey>> = {
+  arrow: 'projectile:arrow',
+  cannonball: 'projectile:cannonball',
+  bolt: 'projectile:bolt',
+  venom: 'projectile:venom',
 };

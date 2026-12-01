@@ -29,7 +29,8 @@ export interface DevScenario {
 
 /**
  * Development-only URL switches, e.g. `/?waves=short&speed=4&baseHealth=1`.
- * `waves=showcase` sends every enemy type, boss included, in a single wave.
+ * `waves=showcase` sends every enemy type, boss included, in a single wave; `gold=` sets
+ * the starting gold.
  * Production builds ignore them: `import.meta.env.DEV` is false there, so this is tree-shaken.
  */
 export function readDevScenario(search = globalThis.location?.search ?? ''): DevScenario {
@@ -40,7 +41,12 @@ export function readDevScenario(search = globalThis.location?.search ?? ''): Dev
   if (params.get('waves') === 'short') gameplay.waves = SHORT_WAVES;
   if (params.get('waves') === 'showcase') gameplay.waves = SHOWCASE_WAVES;
   const baseHealth = Number(params.get('baseHealth'));
-  if (Number.isInteger(baseHealth) && baseHealth > 0) gameplay.economy = { baseHealth };
+  const gold = Number(params.get('gold'));
+  const economy = {
+    ...(Number.isInteger(baseHealth) && baseHealth > 0 && { baseHealth }),
+    ...(Number.isInteger(gold) && gold > 0 && { startingGold: gold }),
+  };
+  if (Object.keys(economy).length > 0) gameplay.economy = economy;
   const speed = Number(params.get('speed'));
   return { gameplay, speed: speed > 0 && speed <= 16 ? speed : null };
 }
