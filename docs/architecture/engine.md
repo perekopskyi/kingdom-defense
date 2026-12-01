@@ -78,3 +78,21 @@ Enemies store only `distance` along a precomputed `Path`. Each step adds `speed 
 ## Events
 
 `World.events` is a typed `EventBus`. Simulation events cover spawning, kills, the base, towers (placed, upgraded, sold), projectiles (fired, hit, exploded), gold, and waves (started, completed). Phase 4 effects (GSAP, particles, sound) will subscribe to the same events.
+
+## Visual effects
+
+Effects only read simulation events; nothing in `game/core` or `game/systems` knows they exist.
+
+- `AnimationManager` owns every in-world GSAP tween on a private, paused root timeline that the renderer advances with real elapsed time. Game pause freezes effects, tests drive time with `update(dt)`, and `killTweensOf` runs whenever a pooled view is released, so no tween outlives its entity.
+- `EffectsRenderer` maps events to effects: build bounce and dust, upgrade pulse and sparkles, tower recoil on each shot, hit sparks, floating damage and gold numbers, explosion shockwaves, enemy death (a pooled "ghost" sprite that spins and fades), boss arrival and base hits with screen shake.
+- `ParticleSystem` is plain logic over a minimal sprite interface: ballistic particles updated each frame from a capped pool (500). One GSAP tween per particle would cost far more.
+- Rings, ghosts and floating texts come from capped `Pool`s; when a pool is empty the effect is skipped rather than allocated.
+- Enemies have procedural sprite animation (walk bob, wing flap, boss sway) driven by render time.
+
+## Sound
+
+`SoundManager` decides what to play, how loud and how often (per-sound throttling), and listens to the same events. `WebAudioOutput` synthesises every sound with oscillators and filtered noise, so the game ships with no audio files; its `AudioContext` is created on the first sound after a user gesture. Sound on/off and volume live in `settingsStore` and persist to `localStorage`.
+
+## React animations
+
+UI transitions use GSAP through `useGsap`, which scopes animations to a component with `gsap.context` and reverts them on unmount, so StrictMode re-runs never leave an element half-animated. Animations are skipped when the player prefers reduced motion.

@@ -3,9 +3,18 @@ import type { EnemyType } from '../config/enemies';
 import type { ProjectileVisual, TowerType } from '../config/towers';
 
 export type TextureKey =
-  `enemy:${EnemyType}` | `tower:${TowerType}` | `projectile:${ProjectileVisual}` | 'pixel' | 'pip';
+  | `enemy:${EnemyType}`
+  | `tower:${TowerType}`
+  | `projectile:${ProjectileVisual}`
+  | 'pixel'
+  | 'pip'
+  | 'spark'
+  | 'ring';
 
 const OUTLINE = { width: 3, color: 0x1e140c } as const;
+
+/** Radius of the 'ring' texture; scale it by `radius / RING_RADIUS`. */
+export const RING_RADIUS = 64;
 
 /**
  * Generates every texture once from vector shapes and hands out shared references.
@@ -16,6 +25,18 @@ export class TextureManager {
 
   constructor(private readonly renderer: Renderer) {
     this.bake('pixel', new Graphics().rect(0, 0, 4, 4).fill(0xffffff));
+    this.bake(
+      'spark',
+      new Graphics()
+        .circle(0, 0, 6)
+        .fill({ color: 0xffffff, alpha: 0.35 })
+        .circle(0, 0, 3.5)
+        .fill(0xffffff),
+    );
+    this.bake(
+      'ring',
+      new Graphics().circle(0, 0, RING_RADIUS).stroke({ width: 6, color: 0xffffff }),
+    );
     this.bake(
       'pip',
       new Graphics().circle(0, 0, 3).fill(0xffd76a).stroke({ width: 1, color: 0x3d2a18 }),

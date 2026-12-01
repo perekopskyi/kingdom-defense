@@ -1,11 +1,30 @@
+import { useEffect, useRef } from 'react';
+import gsap from 'gsap';
 import { useGameStore } from '../stores/gameStore';
 
 export function HealthBar() {
   const health = useGameStore((s) => s.baseHealth);
   const max = useGameStore((s) => s.maxBaseHealth);
   const ratio = max > 0 ? health / max : 0;
+  const ref = useRef<HTMLSpanElement>(null);
+  const previous = useRef(health);
+
+  useEffect(() => {
+    const lost = health < previous.current;
+    previous.current = health;
+    if (!lost || !ref.current) return;
+    const tween = gsap.fromTo(
+      ref.current,
+      { x: -6 },
+      { x: 0, duration: 0.4, ease: 'elastic.out(1.2, 0.3)', overwrite: true },
+    );
+    return () => {
+      tween.kill();
+    };
+  }, [health]);
+
   return (
-    <span className="stat stat-health" title="Base health" data-testid="base-health">
+    <span ref={ref} className="stat stat-health" title="Base health" data-testid="base-health">
       <span aria-hidden="true">♥</span>
       <span
         className="health-bar"

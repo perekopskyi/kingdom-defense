@@ -25,8 +25,8 @@ Each tower has three levels; upgrades raise damage, range and rate, and Mage gai
 
 ## Waves
 
-Ten waves; enemy health is multiplied by 1.0 in wave 1 up to 1.6 in waves 9–10. Flying enemies first appear in wave 5, the boss in wave 10. Clearing a wave pays a bonus of 25–70 gold. The player starts with 220 gold and 20 base health.
+Ten waves; enemy health is multiplied by 1.0 in wave 1 up to 1.9 in waves 9–10. Flying enemies first appear in wave 5, the boss in wave 10. Clearing a wave pays a bonus of 25–70 gold. The player starts with 220 gold and 20 base health.
 
 ## Balance check
 
-`fullGame.integration.test.ts` plays all ten waves with a scripted build order. With the current numbers, a build of roughly 13 actions wins with half the base left, the full 27-action order wins without losses, and no defense falls in wave 2. Rerun it after changing any config.
+`fullGame.integration.test.ts` plays all ten waves with a scripted build order. With the current numbers, no defense falls in wave 2, 9 actions fall in wave 9, 13–22 actions win with about half the base left (mostly lost to the boss), and the full 27-action order wins without losses. Rerun it after changing any config.

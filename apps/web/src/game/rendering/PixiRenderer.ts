@@ -9,6 +9,11 @@ import { drawMap } from './MapRenderer';
 import { TextureManager } from './TextureManager';
 import { EntityRenderer } from './EntityRenderer';
 import { CellHighlight, type CellClickHandler } from './CellHighlight';
+import { AnimationManager } from '../animations/AnimationManager';
+import { EffectsRenderer } from '../effects/EffectsRenderer';
+
+/** Longest real-time step fed to effects, so a background tab does not jump ahead. */
+const MAX_EFFECT_DT = 0.1;
 
 /**
  * PixiJS implementation of the engine's Renderer port.
@@ -18,6 +23,12 @@ export class PixiRenderer implements Renderer {
   private readonly resizeObserver: ResizeObserver;
   private readonly entities: EntityRenderer;
   private readonly highlight: CellHighlight;
+  private readonly animations = new AnimationManager();
+  private readonly effects: EffectsRenderer;
+  private lastFrameMs: number | null = null;
+  /** Real seconds of unpaused rendering; drives sprite animation. */
+  private animationTime = 0;
+  private paused = false;
   private readonly selectionRing = new Graphics({ label: 'selection' });
   private selectedTowerId: EntityId | null = null;
   private drawnSelection = '';
@@ -30,7 +41,20 @@ export class PixiRenderer implements Renderer {
     private readonly host: HTMLElement,
     private readonly gameplay: Gameplay,
   ) {
-    this.entities = new EntityRenderer(gameplay.world, scene, textures);
+    let effects: EffectsRenderer | null = null;
+    this.entities = new EntityRenderer(gameplay.world, scene, textures, {
+      towerShown: (view) => effects?.playBuild(view),
+      released: (targets) => this.animations.killTweensOf(...targets),
+    });
+    effects = new EffectsRenderer(
+      gameplay.world,
+      gameplay.map,
+      scene,
+      textures,
+      this.animations,
+      this.entities,
+    );
+    this.effects = effects;
     this.highlight = new CellHighlight(
       gameplay.map,
       scene.world,
@@ -49,7 +73,8 @@ export class PixiRenderer implements Renderer {
       autoStart: false,
       antialias: true,
       autoDensity: true,
-      resolution: window.devicePixelRatio || 1,
+      // Cap the pixel ratio: beyond 2 the fill-rate cost outweighs the sharpness gain.
+      resolution: Math.min(window.devicePixelRatio || 1, 2),
       background: 0x1d2b1a,
       width: host.clientWidth || 1,
       height: host.clientHeight || 1,
@@ -89,9 +114,23 @@ export class PixiRenderer implements Renderer {
     this.selectedTowerId = id;
   }
 
+  /** Freezes effects and sprite animation while the game is paused. */
+  setPaused(paused: boolean): void {
+    this.paused = paused;
+  }
+
   render(_alpha: number): void {
     if (this.destroyed) return;
-    this.entities.sync();
+    const now = performance.now();
+    const dt =
+      this.lastFrameMs === null ? 0 : Math.min((now - this.lastFrameMs) / 1000, MAX_EFFECT_DT);
+    this.lastFrameMs = now;
+    if (!this.paused) {
+      this.animationTime += dt;
+      this.animations.update(dt);
+      this.effects.update(dt);
+    }
+    this.entities.sync(this.animationTime);
     this.drawSelection();
     this.app.render();
   }
@@ -100,6 +139,8 @@ export class PixiRenderer implements Renderer {
     if (this.destroyed) return;
     this.destroyed = true;
     this.resizeObserver.disconnect();
+    this.effects.destroy();
+    this.animations.destroy();
     this.app.destroy({ removeView: true }, { children: true });
     this.textures.destroy();
   }

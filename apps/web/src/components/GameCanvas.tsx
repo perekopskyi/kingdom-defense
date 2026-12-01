@@ -4,6 +4,8 @@ import { browserFrameScheduler } from '../game/core/GameLoop';
 import { createGameplay } from '../game/core/createGameplay';
 import { PixiRenderer } from '../game/rendering/PixiRenderer';
 import { GameController } from '../app/GameController';
+import { SoundManager } from '../game/audio/SoundManager';
+import { WebAudioOutput } from '../game/audio/WebAudioOutput';
 
 interface Props {
   controllerRef: RefObject<GameController | null>;
@@ -20,6 +22,7 @@ export function GameCanvas({ controllerRef }: Props) {
     let engine: GameEngine | null = null;
     let controller: GameController | null = null;
     const gameplay = createGameplay();
+    const audio = new WebAudioOutput();
 
     void PixiRenderer.create(host, gameplay).then((renderer) => {
       if (cancelled) {
@@ -27,7 +30,7 @@ export function GameCanvas({ controllerRef }: Props) {
         return;
       }
       engine = new GameEngine({ scheduler: browserFrameScheduler, renderer, gameplay });
-      controller = new GameController(engine, renderer);
+      controller = new GameController(engine, renderer, new SoundManager(audio));
       engine.start();
       controllerRef.current = controller;
     });
@@ -36,6 +39,7 @@ export function GameCanvas({ controllerRef }: Props) {
       cancelled = true;
       controller?.destroy();
       engine?.destroy();
+      audio.dispose();
       controllerRef.current = null;
     };
   }, [controllerRef]);

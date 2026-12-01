@@ -19,6 +19,8 @@ export interface GameUiState {
   lastWaveBonus: number;
   buildType: TowerType | null;
   selectedTower: TowerInfo | null;
+  /** Increments each time a boss spawns; the UI plays a warning when it changes. */
+  bossAlert: number;
 }
 
 export const initialGameUiState: GameUiState = {
@@ -32,6 +34,7 @@ export const initialGameUiState: GameUiState = {
   lastWaveBonus: 0,
   buildType: null,
   selectedTower: null,
+  bossAlert: 0,
 };
 
 export const useGameStore = create<GameUiState>()(() => initialGameUiState);

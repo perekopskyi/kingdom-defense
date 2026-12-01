@@ -282,19 +282,20 @@ body,
 /* Banner */
 
 .banner {
+  /* Centred with margins, not transform: GSAP owns this element's transform. */
   position: absolute;
   top: 12px;
-  left: 50%;
+  right: 16px;
+  left: 16px;
   z-index: 4;
-  max-width: calc(100% - 32px);
-  margin: 0;
+  width: fit-content;
+  margin: 0 auto;
   padding: 8px 16px;
   border-radius: 8px;
   background: var(--panel);
   color: var(--accent);
   font-weight: 600;
   text-align: center;
-  transform: translateX(-50%);
   pointer-events: none;
 }
 
@@ -345,4 +346,128 @@ button.icon {
   background: transparent;
   font-size: 20px;
   line-height: 1;
+}
+
+/* Phase 4 additions */
+
+.chrome.hidden {
+  visibility: hidden;
+}
+
+.menu-copy {
+  margin: -8px 0 20px;
+  color: var(--muted);
+}
+
+.icon-button {
+  min-width: 40px;
+  padding: 8px 10px;
+}
+
+.icon-button[aria-pressed='false'] {
+  opacity: 0.6;
+}
+
+.stat-gold,
+.stat-health {
+  display: inline-flex;
+  transform-origin: left center;
+}
+
+.boss-banner {
+  /* Centred with margins, not transform: GSAP owns this element's transform. */
+  position: absolute;
+  top: 32%;
+  right: 16px;
+  left: 16px;
+  z-index: 6;
+  width: fit-content;
+  margin: 0 auto;
+  padding: 12px 28px;
+  border: 2px solid #ff5b5b;
+  border-radius: 10px;
+  background: rgb(40 6 6 / 88%);
+  color: #ffcf4a;
+  font-size: clamp(20px, 4vw, 36px);
+  font-weight: 800;
+  text-align: center;
+  text-transform: uppercase;
+  pointer-events: none;
+  visibility: hidden;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .health-bar-fill {
+    transition: none;
+  }
+}
+
+@media (width <= 720px) {
+  .hud {
+    gap: 8px;
+    padding: 6px 10px;
+  }
+
+  .hud-stats {
+    gap: 12px;
+    font-size: 14px;
+  }
+
+  .health-bar {
+    width: 48px;
+  }
+
+  .controls button {
+    padding: 6px 10px;
+  }
+
+  .tower-bar {
+    gap: 6px;
+    padding: 6px;
+    flex-wrap: nowrap;
+  }
+
+  .tower-card {
+    flex: 1;
+    min-width: 0;
+    padding: 4px 6px;
+    grid-template-areas:
+      'name name'
+      'key cost';
+    font-size: 13px;
+  }
+
+  .tower-card-key {
+    width: 18px;
+    height: 18px;
+    font-size: 11px;
+  }
+
+  .side-panel {
+    top: auto;
+    right: 8px;
+    bottom: 8px;
+    left: 8px;
+    width: auto;
+    padding: 12px;
+  }
+
+  .side-panel .stats {
+    grid-template-columns: repeat(3, auto auto);
+    gap: 2px 10px;
+    margin-bottom: 10px;
+    font-size: 13px;
+  }
+
+  .side-panel-actions {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .panel {
+    padding: 20px 24px;
+  }
+
+  .banner {
+    font-size: 14px;
+  }
 }

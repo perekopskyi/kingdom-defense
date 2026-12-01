@@ -3,7 +3,9 @@ import type { GameEngine } from '../game/core/GameEngine';
 import type { PixiRenderer } from '../game/rendering/PixiRenderer';
 import { TOWER_TYPES, type TowerType } from '../game/config/towers';
 import type { EntityId } from '../game/entities/Entity';
+import type { SoundManager } from '../game/audio/SoundManager';
 import { useGameStore, type GameUiState } from '../stores/gameStore';
+import { useSettingsStore } from '../stores/settingsStore';
 
 /**
  * Glue between the engine and React: turns UI intents into engine commands,
@@ -16,6 +18,7 @@ export class GameController {
   constructor(
     private readonly engine: GameEngine,
     private readonly renderer: PixiRenderer,
+    private readonly sound: SoundManager | null = null,
     private readonly store = useGameStore,
   ) {
     const { world, economy, waves } = engine.gameplay;
@@ -30,9 +33,27 @@ export class GameController {
       totalWaves: waves.totalWaves,
     });
 
+    if (sound) {
+      const applySettings = ({
+        soundEnabled,
+        volume,
+      }: {
+        soundEnabled: boolean;
+        volume: number;
+      }) => {
+        sound.enabled = soundEnabled;
+        sound.volume = volume;
+      };
+      applySettings(useSettingsStore.getState());
+      this.cleanups.push(sound.attach(world), useSettingsStore.subscribe(applySettings));
+    }
+
     this.cleanups.push(
       engine.onStateChange((next) => {
         this.set({ gameState: next });
+        renderer.setPaused(next === GameState.Paused);
+        if (next === GameState.Victory) sound?.play('victory');
+        if (next === GameState.Defeat) sound?.play('defeat');
         if (!engine.canBuild && next !== GameState.Paused) this.clearSelection();
       }),
       world.events.on('goldChanged', ({ gold }) => {
@@ -47,6 +68,9 @@ export class GameController {
       world.events.on('towerSold', ({ tower }) => {
         if (this.store.getState().selectedTower?.id === tower.id) this.selectTower(null);
       }),
+      world.events.on('bossSpawned', () =>
+        this.set({ bossAlert: this.store.getState().bossAlert + 1 }),
+      ),
       world.events.on('reset', () =>
         this.set({ baseHealth: world.baseHealth, wave: 0, bossWave: false, lastWaveBonus: 0 }),
       ),
@@ -87,7 +111,7 @@ export class GameController {
 
   upgradeSelected(): void {
     const tower = this.store.getState().selectedTower;
-    if (tower) this.engine.upgradeTower(tower.id);
+    if (tower && !this.engine.upgradeTower(tower.id).ok) this.sound?.play('denied', 0.6);
   }
 
   sellSelected(): void {
@@ -115,6 +139,9 @@ export class GameController {
       }
       case 'KeyP':
         this.togglePause();
+        return true;
+      case 'KeyM':
+        useSettingsStore.getState().toggleSound();
         return true;
       case 'Space':
       case 'Enter':
@@ -146,8 +173,12 @@ export class GameController {
       return;
     }
     const { buildType } = this.store.getState();
-    if (buildType) this.engine.placeTower(buildType, cell);
-    else this.selectTower(null);
+    if (!buildType) {
+      this.selectTower(null);
+      return;
+    }
+    const result = this.engine.placeTower(buildType, cell);
+    if (!result.ok) this.sound?.play('denied', 0.6);
   }
 
   private clearSelection(): void {

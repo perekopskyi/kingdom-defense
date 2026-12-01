@@ -40,7 +40,7 @@ export const WAVES: readonly WaveConfig[] = [
     ],
   },
   {
-    healthMultiplier: 1.15,
+    healthMultiplier: 1.2,
     bonusGold: 40,
     groups: [
       { enemy: 'tank', count: 3, interval: 3 },
@@ -48,7 +48,7 @@ export const WAVES: readonly WaveConfig[] = [
     ],
   },
   {
-    healthMultiplier: 1.2,
+    healthMultiplier: 1.3,
     bonusGold: 45,
     groups: [
       { enemy: 'flying', count: 6, interval: 1.3 },
@@ -56,7 +56,7 @@ export const WAVES: readonly WaveConfig[] = [
     ],
   },
   {
-    healthMultiplier: 1.3,
+    healthMultiplier: 1.45,
     bonusGold: 50,
     groups: [
       { enemy: 'fast', count: 16, interval: 0.45 },
@@ -64,7 +64,7 @@ export const WAVES: readonly WaveConfig[] = [
     ],
   },
   {
-    healthMultiplier: 1.4,
+    healthMultiplier: 1.6,
     bonusGold: 55,
     groups: [
       { enemy: 'tank', count: 6, interval: 2.2 },
@@ -72,7 +72,7 @@ export const WAVES: readonly WaveConfig[] = [
     ],
   },
   {
-    healthMultiplier: 1.5,
+    healthMultiplier: 1.75,
     bonusGold: 60,
     groups: [
       { enemy: 'basic', count: 16, interval: 0.6 },
@@ -81,7 +81,7 @@ export const WAVES: readonly WaveConfig[] = [
     ],
   },
   {
-    healthMultiplier: 1.6,
+    healthMultiplier: 1.9,
     bonusGold: 70,
     groups: [
       { enemy: 'tank', count: 8, interval: 1.8 },
@@ -90,7 +90,7 @@ export const WAVES: readonly WaveConfig[] = [
     ],
   },
   {
-    healthMultiplier: 1.6,
+    healthMultiplier: 1.9,
     bonusGold: 0,
     groups: [
       { enemy: 'fast', count: 10, interval: 0.5 },

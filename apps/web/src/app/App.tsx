@@ -9,6 +9,7 @@ import { PauseMenu } from '../components/PauseMenu';
 import { VictoryScreen } from '../components/VictoryScreen';
 import { DefeatScreen } from '../components/DefeatScreen';
 import { WaveBanner } from '../components/WaveBanner';
+import { BossBanner } from '../components/BossBanner';
 import { useGameStore } from '../stores/gameStore';
 import type { GameController } from './GameController';
 
@@ -32,14 +33,16 @@ export function App() {
   const playAgain = () => game()?.startGame();
   const toMenu = () => game()?.quitToMenu();
 
+  // The HUD and tower bar stay mounted in the menu (hidden and inert), so the canvas keeps
+  // the same size and the map does not jump when a game starts.
   return (
-    <main className={inGame ? 'app in-game' : 'app'}>
-      {inGame && (
+    <main className="app">
+      <div className={inGame ? 'chrome' : 'chrome hidden'} inert={!inGame}>
         <GameHUD
           onStartWave={() => game()?.startWave()}
           onTogglePause={() => game()?.togglePause()}
         />
-      )}
+      </div>
       <div className="stage">
         <GameCanvas controllerRef={controllerRef} />
         {inGame && (
@@ -52,8 +55,11 @@ export function App() {
             />
           </>
         )}
+        <BossBanner />
       </div>
-      {inGame && <TowerSelectionPanel onSelect={(type) => game()?.selectBuildType(type)} />}
+      <div className={inGame ? 'chrome' : 'chrome hidden'} inert={!inGame}>
+        <TowerSelectionPanel onSelect={(type) => game()?.selectBuildType(type)} />
+      </div>
       {gameState === GameState.Menu && <MainMenu onStart={() => game()?.startGame()} />}
       {gameState === GameState.Paused && (
         <PauseMenu onResume={() => game()?.togglePause()} onQuit={toMenu} />

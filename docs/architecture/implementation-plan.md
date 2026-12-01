@@ -44,7 +44,7 @@ Deliverable: one tower type kills one enemy type. See [engine architecture](engi
 5. Victory and defeat; full state machine wiring.
 6. React HUD: gold, base health, wave, tower selection, upgrade panel, pause menu, result screens.
 
-## Phase 4 — Visual polish
+## Phase 4 — Visual polish (done)
 
 GSAP effects (build, upgrade, hit, death, damage numbers, boss intro, UI transitions), particle pools, sound, responsive layout.
 

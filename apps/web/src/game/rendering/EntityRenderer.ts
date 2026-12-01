@@ -9,7 +9,7 @@ const HEALTH_BAR = { width: 36, height: 5 } as const;
 const MAX_PIPS = 3;
 const POISON_TINT = 0xa8ff8a;
 
-class EnemyView extends Container {
+export class EnemyView extends Container {
   readonly body: Sprite;
   private readonly barBack: Sprite;
   private readonly barFill: Sprite;
@@ -23,14 +23,35 @@ class EnemyView extends Container {
     this.addChild(this.body, this.barBack, this.barFill);
   }
 
-  update(enemy: EnemyEntity): void {
+  /** `time` drives procedural sprite animation (walk bob, wing flap). */
+  update(enemy: EnemyEntity, time: number): void {
     this.position.set(enemy.position.x, enemy.position.y);
     this.body.texture = this.textures.get(`enemy:${enemy.type}`);
     this.body.tint = enemy.poison.remaining > 0 ? POISON_TINT : 0xffffff;
 
+    const phase = time + enemy.id * 0.37;
+    switch (enemy.type) {
+      case 'flying':
+        this.body.y = -6 + Math.sin(phase * 4) * 3;
+        this.body.scale.set(1 + Math.sin(phase * 14) * 0.08, 1);
+        break;
+      case 'boss':
+        this.body.y = Math.abs(Math.sin(phase * 3)) * -3;
+        this.body.rotation = Math.sin(phase * 1.5) * 0.06;
+        break;
+      case 'fast':
+        this.body.y = Math.abs(Math.sin(phase * 14)) * -3;
+        break;
+      case 'tank':
+        this.body.y = Math.abs(Math.sin(phase * 5)) * -1.5;
+        break;
+      default:
+        this.body.y = Math.abs(Math.sin(phase * 9)) * -2.5;
+    }
+
     const ratio = Math.max(0, Math.min(1, enemy.health.current / enemy.health.max));
     const width = enemy.boss ? HEALTH_BAR.width * 2 : HEALTH_BAR.width;
-    const top = -this.body.height / 2 - 8;
+    const top = -this.body.texture.height / 2 - 10;
     this.barBack.position.set(-width / 2, top);
     this.barBack.width = width;
     this.barBack.height = HEALTH_BAR.height;
@@ -44,8 +65,8 @@ class EnemyView extends Container {
   }
 }
 
-class TowerView extends Container {
-  private readonly body: Sprite;
+export class TowerView extends Container {
+  readonly body: Sprite;
   private readonly pips: Sprite[] = [];
 
   constructor(private readonly textures: TextureManager) {
@@ -65,6 +86,18 @@ class TowerView extends Container {
     this.body.texture = this.textures.get(`tower:${tower.type}`);
     for (const [i, pip] of this.pips.entries()) pip.visible = i < tower.level;
   }
+
+  /** Every object GSAP may animate on this view. */
+  get animationTargets(): object[] {
+    return [this, this.scale, this.body, this.body.scale];
+  }
+}
+
+export interface EntityRendererHooks {
+  /** A tower view appeared, i.e. a tower was just built. */
+  towerShown?: (view: TowerView) => void;
+  /** A view returns to the pool; kill its animations. */
+  released?: (targets: object[]) => void;
 }
 
 /** Mirrors simulation entities into pooled sprites. Reads the world; never writes to it. */
@@ -77,16 +110,31 @@ export class EntityRenderer {
     private readonly world: World,
     scene: SceneManager,
     private readonly textures: TextureManager,
+    hooks: EntityRendererHooks = {},
   ) {
-    this.enemies = new ViewPool(scene.layer('enemies'), () => new EnemyView(textures));
-    this.towers = new ViewPool(scene.layer('towers'), () => new TowerView(textures));
+    this.enemies = new ViewPool(scene.layer('enemies'), () => new EnemyView(textures), {
+      onRelease: (view) => hooks.released?.([view, view.body, view.body.scale]),
+    });
+    this.towers = new ViewPool(scene.layer('towers'), () => new TowerView(textures), {
+      onShow: (_id, view) => hooks.towerShown?.(view),
+      onRelease: (view) => {
+        hooks.released?.(view.animationTargets);
+        view.scale.set(1);
+        view.body.scale.set(1);
+        view.alpha = 1;
+      },
+    });
     this.projectiles = new ViewPool(
       scene.layer('projectiles'),
       () => new Sprite({ texture: textures.get('projectile:arrow'), anchor: 0.5 }),
     );
   }
 
-  sync(): void {
+  towerView(id: number): TowerView | undefined {
+    return this.towers.get(id);
+  }
+
+  sync(time: number): void {
     const { world } = this;
 
     this.towers.beginFrame();
@@ -94,7 +142,7 @@ export class EntityRenderer {
     this.towers.endFrame();
 
     this.enemies.beginFrame();
-    for (const enemy of world.enemies) this.enemies.acquire(enemy.id).update(enemy);
+    for (const enemy of world.enemies) this.enemies.acquire(enemy.id).update(enemy, time);
     this.enemies.endFrame();
 
     this.projectiles.beginFrame();

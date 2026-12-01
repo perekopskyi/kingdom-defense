@@ -1,0 +1,276 @@
+import { BitmapText, Container, Sprite } from 'pixi.js';
+import type { World } from '../core/World';
+import type { MapSystem } from '../systems/MapSystem';
+import type { AnimationManager } from '../animations/AnimationManager';
+import type { TextureManager } from '../rendering/TextureManager';
+import { RING_RADIUS } from '../rendering/TextureManager';
+import type { SceneManager } from '../rendering/SceneManager';
+import type { EntityRenderer, TowerView } from '../rendering/EntityRenderer';
+import type { Position } from '../components/Position';
+import { ParticleSystem } from './ParticleSystem';
+import { Pool } from './Pool';
+import {
+  BASE_HIT,
+  BUILD_DUST,
+  COINS,
+  EXPLOSION,
+  IMPACT,
+  SMOKE,
+  UPGRADE_SPARKLE,
+  deathBurst,
+} from './particlePresets';
+
+const DAMAGE_STYLE = {
+  fontFamily: 'system-ui, sans-serif',
+  fontSize: 18,
+  fontWeight: '700',
+  fill: 0xffffff,
+  stroke: { color: 0x1a1a1a, width: 4 },
+} as const;
+
+/**
+ * Turns simulation events into visual feedback: particles, GSAP tweens, floating numbers
+ * and screen shake. Everything is pooled and capped so heavy waves cannot flood the scene.
+ */
+export class EffectsRenderer {
+  private readonly particles: ParticleSystem;
+  private readonly ghosts: Pool<Sprite>;
+  private readonly rings: Pool<Sprite>;
+  private readonly texts: Pool<BitmapText>;
+  private readonly layer: Container;
+  private readonly textLayer = new Container({ label: 'floating-text' });
+  private readonly cleanups: (() => void)[] = [];
+  private readonly shakeState = { strength: 0 };
+
+  constructor(
+    private readonly world: World,
+    private readonly map: MapSystem,
+    private readonly scene: SceneManager,
+    private readonly textures: TextureManager,
+    private readonly animations: AnimationManager,
+    private readonly entities: EntityRenderer,
+  ) {
+    this.layer = scene.layer('effects');
+    const particleLayer = new Container({ label: 'particles' });
+    this.layer.addChild(particleLayer, this.textLayer);
+
+    this.particles = new ParticleSystem(() => {
+      const sprite = new Sprite({ texture: textures.get('spark'), anchor: 0.5, visible: false });
+      particleLayer.addChild(sprite);
+      return sprite;
+    }, 500);
+    this.ghosts = new Pool(() => this.addSprite(this.layer), 40);
+    this.rings = new Pool(() => this.addSprite(this.layer, textures.get('ring')), 24);
+    this.texts = new Pool(() => {
+      const text = new BitmapText({ text: '', style: DAMAGE_STYLE, anchor: 0.5, visible: false });
+      this.textLayer.addChild(text);
+      return text;
+    }, 60);
+
+    this.subscribe();
+  }
+
+  /** Called when a tower view first appears. */
+  playBuild(view: TowerView): void {
+    this.animations.killTweensOf(...view.animationTargets);
+    this.animations.fromTo(
+      view.scale,
+      { x: 0.2, y: 0.2 },
+      { x: 1, y: 1, duration: 0.45, ease: 'back.out(2.2)' },
+    );
+    this.animations.fromTo(view, { alpha: 0 }, { alpha: 1, duration: 0.2 });
+  }
+
+  /** Advances particles by real elapsed time. */
+  update(dt: number): void {
+    this.particles.update(dt);
+    this.scene.applyShake();
+  }
+
+  /** Removes all transient effects, e.g. on a new game. */
+  clear(): void {
+    this.particles.clear();
+  }
+
+  destroy(): void {
+    for (const cleanup of this.cleanups) cleanup();
+    this.cleanups.length = 0;
+    this.particles.clear();
+  }
+
+  private subscribe(): void {
+    const { events } = this.world;
+    this.cleanups.push(
+      events.on('towerPlaced', ({ tower }) => {
+        this.particles.burst(tower.position.x, tower.position.y + 14, BUILD_DUST);
+      }),
+      events.on('towerUpgraded', ({ tower }) => {
+        this.particles.burst(tower.position.x, tower.position.y, UPGRADE_SPARKLE);
+        this.ring(tower.position, 20, tower.attack.range, 0xffd76a, 0.6);
+        const view = this.entities.towerView(tower.id);
+        if (view) {
+          this.animations.killTweensOf(view.scale);
+          this.animations
+            .timeline()
+            .to(view.scale, { x: 1.3, y: 1.3, duration: 0.12, ease: 'power2.out' })
+            .to(view.scale, { x: 1, y: 1, duration: 0.5, ease: 'elastic.out(1, 0.4)' });
+        }
+      }),
+      events.on('towerSold', ({ tower, refund }) => {
+        this.particles.burst(tower.position.x, tower.position.y, COINS);
+        this.floatText(tower.position, `+${refund}`, 0xffd76a, 1.1);
+      }),
+      events.on('projectileFired', ({ projectile }) => {
+        const view = this.entities.towerView(projectile.sourceTowerId);
+        if (!view) return;
+        this.animations.killTweensOf(view.body.scale);
+        this.animations.fromTo(
+          view.body.scale,
+          { x: 0.86, y: 0.86 },
+          { x: 1, y: 1, duration: 0.18, ease: 'back.out(3)' },
+        );
+      }),
+      events.on('projectileHit', ({ projectile, enemy, damage }) => {
+        this.particles.burst(enemy.position.x, enemy.position.y, IMPACT[projectile.visual]);
+        if (damage >= 1) {
+          const color = projectile.damageType === 'magic' ? 0xb8ccff : 0xffffff;
+          this.floatText(enemy.position, String(Math.round(damage)), color, 0.8);
+        }
+      }),
+      events.on('projectileExploded', ({ x, y, radius }) => {
+        this.particles.burst(x, y, EXPLOSION);
+        this.particles.burst(x, y, SMOKE);
+        this.ring({ x, y }, 8, radius, 0xffb060, 0.35);
+        this.shake(3, 0.2);
+      }),
+      events.on('enemyKilled', ({ enemy }) => {
+        this.particles.burst(enemy.position.x, enemy.position.y, deathBurst(enemy.type));
+        this.ghost(enemy.position, `enemy:${enemy.type}`, enemy.boss ? 1.2 : 0.45);
+        this.floatText(
+          { x: enemy.position.x, y: enemy.position.y - 18 },
+          `+${enemy.reward}`,
+          0xffd76a,
+          enemy.boss ? 1.6 : 1,
+        );
+        if (enemy.boss) this.shake(14, 0.9);
+      }),
+      events.on('enemyReachedBase', ({ enemy }) => {
+        const base = this.map.path.end;
+        this.particles.burst(base.x, base.y, BASE_HIT);
+        this.ring(base, 10, this.map.cellSize, 0xff5b5b, 0.4);
+        this.shake(enemy.boss ? 18 : 6, enemy.boss ? 0.8 : 0.3);
+      }),
+      events.on('bossSpawned', () => {
+        const spawn = this.map.path.start;
+        this.ring(spawn, 10, this.map.cellSize * 3, 0xff3b3b, 1.2);
+        this.ring(spawn, 10, this.map.cellSize * 2, 0xffd76a, 0.9);
+        this.shake(10, 1.2);
+      }),
+      events.on('reset', () => this.clear()),
+    );
+  }
+
+  private addSprite(layer: Container, texture = this.textures.get('pixel')): Sprite {
+    const sprite = new Sprite({ texture, anchor: 0.5, visible: false });
+    layer.addChild(sprite);
+    return sprite;
+  }
+
+  /** Expanding, fading circle, e.g. explosion shockwave or upgraded range. */
+  private ring(at: Position, from: number, to: number, tint: number, duration: number): void {
+    const ring = this.rings.acquire();
+    if (!ring) return;
+    ring.position.set(at.x, at.y);
+    ring.tint = tint;
+    ring.visible = true;
+    this.animations.fromTo(
+      ring.scale,
+      { x: from / RING_RADIUS, y: from / RING_RADIUS },
+      { x: to / RING_RADIUS, y: to / RING_RADIUS, duration, ease: 'power2.out' },
+    );
+    this.animations.fromTo(
+      ring,
+      { alpha: 0.9 },
+      {
+        alpha: 0,
+        duration,
+        ease: 'power1.in',
+        onComplete: () => {
+          ring.visible = false;
+          this.rings.release(ring);
+        },
+      },
+    );
+  }
+
+  /** A copy of a dead enemy that spins, shrinks and fades. */
+  private ghost(at: Position, texture: Parameters<TextureManager['get']>[0], duration: number) {
+    const ghost = this.ghosts.acquire();
+    if (!ghost) return;
+    ghost.texture = this.textures.get(texture);
+    ghost.position.set(at.x, at.y);
+    ghost.rotation = 0;
+    ghost.alpha = 1;
+    ghost.scale.set(1);
+    ghost.tint = 0xffffff;
+    ghost.visible = true;
+    this.animations.to(ghost.scale, { x: 0.2, y: 0.2, duration, ease: 'back.in(2)' });
+    this.animations.to(ghost, {
+      rotation: Math.PI * 0.75,
+      alpha: 0,
+      duration,
+      ease: 'power2.in',
+      onComplete: () => {
+        ghost.visible = false;
+        this.ghosts.release(ghost);
+      },
+    });
+  }
+
+  /** Floating number that pops up and fades, for damage and gold. */
+  private floatText(at: Position, value: string, tint: number, scale: number): void {
+    const text = this.texts.acquire();
+    if (!text) return;
+    text.text = value;
+    text.tint = tint;
+    text.position.set(at.x + (Math.random() - 0.5) * 16, at.y - 10);
+    text.alpha = 1;
+    text.visible = true;
+    this.animations.fromTo(
+      text.scale,
+      { x: scale * 0.4, y: scale * 0.4 },
+      { x: scale, y: scale, duration: 0.18, ease: 'back.out(3)' },
+    );
+    this.animations.to(text, {
+      y: text.y - 28,
+      alpha: 0,
+      duration: 0.8,
+      ease: 'power1.in',
+      onComplete: () => {
+        text.visible = false;
+        this.texts.release(text);
+      },
+    });
+  }
+
+  private shake(strength: number, duration: number): void {
+    const state = this.shakeState;
+    if (strength < state.strength) return;
+    this.animations.killTweensOf(state);
+    state.strength = strength;
+    const offset = this.scene.shake;
+    this.animations.to(state, {
+      strength: 0,
+      duration,
+      ease: 'power2.out',
+      onUpdate: () => {
+        offset.x = (Math.random() - 0.5) * 2 * state.strength;
+        offset.y = (Math.random() - 0.5) * 2 * state.strength;
+      },
+      onComplete: () => {
+        offset.x = 0;
+        offset.y = 0;
+      },
+    });
+  }
+}

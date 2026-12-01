@@ -19,7 +19,11 @@ export type LayerName = (typeof LAYERS)[number];
  */
 export class SceneManager {
   readonly world = new Container({ label: 'world' });
+  /** Screen-shake offset in world pixels, animated by effects. */
+  readonly shake = { x: 0, y: 0 };
   private readonly layers: Record<LayerName, Container>;
+  private baseX = 0;
+  private baseY = 0;
 
   constructor(stage: Container) {
     this.layers = Object.fromEntries(
@@ -37,9 +41,13 @@ export class SceneManager {
   fit(screenWidth: number, screenHeight: number, worldWidth: number, worldHeight: number): void {
     const scale = Math.min(screenWidth / worldWidth, screenHeight / worldHeight);
     this.world.scale.set(scale);
-    this.world.position.set(
-      (screenWidth - worldWidth * scale) / 2,
-      (screenHeight - worldHeight * scale) / 2,
-    );
+    this.baseX = (screenWidth - worldWidth * scale) / 2;
+    this.baseY = (screenHeight - worldHeight * scale) / 2;
+    this.applyShake();
+  }
+
+  applyShake(): void {
+    const scale = this.world.scale.x;
+    this.world.position.set(this.baseX + this.shake.x * scale, this.baseY + this.shake.y * scale);
   }
 }
