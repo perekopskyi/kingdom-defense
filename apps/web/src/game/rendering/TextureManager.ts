@@ -1,4 +1,7 @@
-import { Graphics, type Renderer, type Texture } from 'pixi.js';
+import { Graphics, Rectangle, Texture, type Renderer } from 'pixi.js';
+import { ANIMATIONS, type AnimationKey } from '../art/animations';
+import { PIXEL_SCALE } from '../art/palette';
+import { packAtlas } from '../art/pixelArt';
 import type { EnemyType } from '../config/enemies';
 import type { ProjectileVisual, TowerType } from '../config/towers';
 
@@ -22,8 +25,11 @@ export const RING_RADIUS = 64;
  */
 export class TextureManager {
   private readonly textures = new Map<TextureKey, Texture>();
+  private readonly animations = new Map<AnimationKey, Texture[]>();
+  private atlas: Texture | null = null;
 
   constructor(private readonly renderer: Renderer) {
+    this.bakeAtlas();
     this.bake('pixel', new Graphics().rect(0, 0, 4, 4).fill(0xffffff));
     this.bake(
       'spark',
@@ -133,9 +139,46 @@ export class TextureManager {
     return texture;
   }
 
+  /** Frames of a pixel-art animation, in order. */
+  getFrames(key: AnimationKey): readonly Texture[] {
+    const frames = this.animations.get(key);
+    if (!frames) throw new Error(`Unknown animation: ${key}`);
+    return frames;
+  }
+
   destroy(): void {
     for (const texture of this.textures.values()) texture.destroy(true);
     this.textures.clear();
+    for (const frames of this.animations.values()) {
+      for (const frame of frames) frame.destroy(false);
+    }
+    this.animations.clear();
+    this.atlas?.destroy(true);
+    this.atlas = null;
+  }
+
+  /** Draws every pixel-art frame into one canvas sampled with hard (nearest) edges. */
+  private bakeAtlas(): void {
+    const atlas = packAtlas(ANIMATIONS, PIXEL_SCALE);
+    const canvas = document.createElement('canvas');
+    canvas.width = atlas.width;
+    canvas.height = atlas.height;
+    const context = canvas.getContext('2d');
+    if (!context) throw new Error('2D canvas is not available');
+    context.putImageData(new ImageData(atlas.pixels, atlas.width, atlas.height), 0, 0);
+
+    this.atlas = Texture.from(canvas, true);
+    const { source } = this.atlas;
+    source.scaleMode = 'nearest';
+    for (const key of Object.keys(atlas.frames) as AnimationKey[]) {
+      this.animations.set(
+        key,
+        atlas.frames[key].map(
+          (rect) =>
+            new Texture({ source, frame: new Rectangle(rect.x, rect.y, rect.width, rect.height) }),
+        ),
+      );
+    }
   }
 
   private bake(key: TextureKey, graphics: Graphics): void {

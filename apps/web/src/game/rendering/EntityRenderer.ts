@@ -1,4 +1,5 @@
 import { Container, Sprite } from 'pixi.js';
+import { ENEMY_ART } from '../art/animations';
 import type { World } from '../core/World';
 import type { EnemyEntity, TowerEntity } from '../entities/Entity';
 import type { TextureManager } from './TextureManager';
@@ -13,6 +14,9 @@ export class EnemyView extends Container {
   readonly body: Sprite;
   private readonly barBack: Sprite;
   private readonly barFill: Sprite;
+  /** 1 faces right, -1 faces left (mirrored). */
+  private facingX = 1;
+  private lastX: number | null = null;
 
   constructor(private readonly textures: TextureManager) {
     super({ label: 'enemy' });
@@ -23,12 +27,47 @@ export class EnemyView extends Container {
     this.addChild(this.body, this.barBack, this.barFill);
   }
 
+  /** Direction the sprite faces: 1 right, -1 left. */
+  get facing(): number {
+    return this.facingX;
+  }
+
+  /** Forgets the previous entity when the pool hands this view to a new one. */
+  reset(): void {
+    this.facingX = 1;
+    this.lastX = null;
+  }
+
   /** `time` drives procedural sprite animation (walk bob, wing flap). */
   update(enemy: EnemyEntity, time: number): void {
     this.position.set(enemy.position.x, enemy.position.y);
-    this.body.texture = this.textures.get(`enemy:${enemy.type}`);
     this.body.tint = enemy.poison.remaining > 0 ? POISON_TINT : 0xffffff;
+    if (this.lastX !== null) {
+      const dx = enemy.position.x - this.lastX;
+      // Vertical path segments keep the last horizontal direction.
+      if (Math.abs(dx) > 0.01) this.facingX = Math.sign(dx);
+    }
+    this.lastX = enemy.position.x;
 
+    const art = ENEMY_ART[enemy.type];
+    if (art) {
+      // Frames advance with distance walked, so feet never slide and slowed enemies step slower.
+      const frames = this.textures.getFrames(art.walk);
+      this.body.texture = frames[Math.floor(enemy.movement.distance / art.stride) % frames.length]!;
+      this.body.position.set(0, 0);
+      this.body.rotation = 0;
+      this.body.scale.set(this.facingX, 1);
+    } else {
+      this.body.texture = this.textures.get(`enemy:${enemy.type}`);
+      this.animatePlaceholder(enemy, time);
+    }
+    this.updateHealthBar(enemy);
+  }
+
+  private animatePlaceholder(enemy: EnemyEntity, time: number): void {
+    this.body.position.set(0, 0);
+    this.body.rotation = 0;
+    this.body.scale.set(1);
     const phase = time + enemy.id * 0.37;
     switch (enemy.type) {
       case 'flying':
@@ -48,7 +87,9 @@ export class EnemyView extends Container {
       default:
         this.body.y = Math.abs(Math.sin(phase * 9)) * -2.5;
     }
+  }
 
+  private updateHealthBar(enemy: EnemyEntity): void {
     const ratio = Math.max(0, Math.min(1, enemy.health.current / enemy.health.max));
     const width = enemy.boss ? HEALTH_BAR.width * 2 : HEALTH_BAR.width;
     const top = -this.body.texture.height / 2 - 10;
@@ -113,6 +154,7 @@ export class EntityRenderer {
     hooks: EntityRendererHooks = {},
   ) {
     this.enemies = new ViewPool(scene.layer('enemies'), () => new EnemyView(textures), {
+      onShow: (_id, view) => view.reset(),
       onRelease: (view) => hooks.released?.([view, view.body, view.body.scale]),
     });
     this.towers = new ViewPool(scene.layer('towers'), () => new TowerView(textures), {
@@ -128,6 +170,10 @@ export class EntityRenderer {
       scene.layer('projectiles'),
       () => new Sprite({ texture: textures.get('projectile:arrow'), anchor: 0.5 }),
     );
+  }
+
+  enemyView(id: number): EnemyView | undefined {
+    return this.enemies.get(id);
   }
 
   towerView(id: number): TowerView | undefined {

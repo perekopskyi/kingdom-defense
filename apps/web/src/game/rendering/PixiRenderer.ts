@@ -75,6 +75,8 @@ export class PixiRenderer implements Renderer {
     await app.init({
       autoStart: false,
       antialias: true,
+      // Snap sprites to whole screen pixels so pixel art stays crisp instead of shimmering.
+      roundPixels: true,
       autoDensity: true,
       // Cap the pixel ratio: beyond 2 the fill-rate cost outweighs the sharpness gain.
       resolution: Math.min(window.devicePixelRatio || 1, 2),

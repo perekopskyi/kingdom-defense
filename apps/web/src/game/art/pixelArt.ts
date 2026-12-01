@@ -80,7 +80,7 @@ export interface Atlas<K extends string> {
   readonly width: number;
   readonly height: number;
   /** RGBA bytes of the whole atlas. */
-  readonly pixels: Uint8ClampedArray;
+  readonly pixels: Uint8ClampedArray<ArrayBuffer>;
   readonly frames: Readonly<Record<K, readonly AtlasRect[]>>;
 }
 

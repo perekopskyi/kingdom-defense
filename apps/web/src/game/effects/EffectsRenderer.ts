@@ -1,4 +1,5 @@
 import { BitmapText, Container, Sprite } from 'pixi.js';
+import { ENEMY_ART, type AnimationKey } from '../art/animations';
 import type { World } from '../core/World';
 import type { MapSystem } from '../systems/MapSystem';
 import type { AnimationManager } from '../animations/AnimationManager';
@@ -27,6 +28,9 @@ const DAMAGE_STYLE = {
   fill: 0xffffff,
   stroke: { color: 0x1a1a1a, width: 4 },
 } as const;
+
+/** How long each frame of a death animation stays on screen. */
+const DEATH_FRAME_SECONDS = 0.09;
 
 /**
  * Turns simulation events into visual feedback: particles, GSAP tweens, floating numbers
@@ -145,7 +149,13 @@ export class EffectsRenderer {
       }),
       events.on('enemyKilled', ({ enemy }) => {
         this.particles.burst(enemy.position.x, enemy.position.y, deathBurst(enemy.type));
-        this.ghost(enemy.position, `enemy:${enemy.type}`, enemy.boss ? 1.2 : 0.45);
+        const art = ENEMY_ART[enemy.type];
+        if (art) {
+          const facing = this.entities.enemyView(enemy.id)?.facing ?? 1;
+          this.playFrames(enemy.position, art.death, facing, DEATH_FRAME_SECONDS);
+        } else {
+          this.ghost(enemy.position, `enemy:${enemy.type}`, enemy.boss ? 1.2 : 0.45);
+        }
         this.floatText(
           { x: enemy.position.x, y: enemy.position.y - 18 },
           `+${enemy.reward}`,
@@ -201,6 +211,33 @@ export class EffectsRenderer {
         },
       },
     );
+  }
+
+  /** Plays a pixel-art animation once at `at`, mirrored when `facing` is -1. */
+  private playFrames(at: Position, key: AnimationKey, facing: number, frameSeconds: number) {
+    const sprite = this.ghosts.acquire();
+    if (!sprite) return;
+    const frames = this.textures.getFrames(key);
+    sprite.texture = frames[0]!;
+    sprite.position.set(at.x, at.y);
+    sprite.rotation = 0;
+    sprite.alpha = 1;
+    sprite.scale.set(facing, 1);
+    sprite.tint = 0xffffff;
+    sprite.visible = true;
+    const playhead = { frame: 0 };
+    this.animations.to(playhead, {
+      frame: frames.length,
+      duration: frames.length * frameSeconds,
+      ease: 'none',
+      onUpdate: () => {
+        sprite.texture = frames[Math.min(Math.floor(playhead.frame), frames.length - 1)]!;
+      },
+      onComplete: () => {
+        sprite.visible = false;
+        this.ghosts.release(sprite);
+      },
+    });
   }
 
   /** A copy of a dead enemy that spins, shrinks and fades. */
