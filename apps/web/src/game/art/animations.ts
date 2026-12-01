@@ -7,6 +7,7 @@ import { GOBLIN_DEATH_BODY, GOBLIN_WALK } from './sprites/goblin';
 import { OGRE_DEATH, OGRE_STOMP, OGRE_STOMP_LIFT, OGRE_WALK } from './sprites/ogre';
 import { silhouette } from './compose';
 import { ORC_DEATH_BODY, ORC_WALK } from './sprites/orc';
+import { CASTLE_FRAMES, CAVE_FRAMES, DECOR, TREE } from './sprites/map';
 import { POOF } from './sprites/poof';
 import { ARROW, BOLT, CANNONBALL, VENOM } from './sprites/projectiles';
 import { SHADOW } from './sprites/shadow';
@@ -46,9 +47,25 @@ const TOWER_ANIMATIONS = Object.fromEntries(
   ),
 ) as Record<TowerAnimationKey, PixelAnimation>;
 
+export type DecorKind = keyof typeof DECOR;
+const DECOR_TILES = Object.fromEntries(
+  (Object.keys(DECOR) as DecorKind[]).map((kind) => [
+    `decor:${kind}`,
+    decode(`decor ${kind}`, [DECOR[kind]]),
+  ]),
+) as Record<`decor:${DecorKind}`, PixelAnimation>;
+
 /** Every pixel-art animation in the game, decoded once at start-up. */
 export const ANIMATIONS = {
   ...TOWER_ANIMATIONS,
+  ...DECOR_TILES,
+  tree: decode('tree', [TREE]),
+  cave: decode('cave', CAVE_FRAMES),
+  castle: decode('castle', CASTLE_FRAMES),
+  'castle:flash': decode(
+    'castle:flash',
+    CASTLE_FRAMES.map((frame) => silhouette(frame)),
+  ),
   'projectile:arrow': decode('projectile:arrow', ARROW),
   'projectile:cannonball': decode('projectile:cannonball', CANNONBALL),
   'projectile:bolt': decode('projectile:bolt', BOLT),
@@ -160,3 +177,5 @@ export const PROJECTILE_ART: Readonly<Record<ProjectileVisual, ProjectileArt>> =
   bolt: { frames: 'projectile:bolt', rotates: false },
   venom: { frames: 'projectile:venom', rotates: false },
 };
+
+export const DECOR_KINDS = Object.keys(DECOR) as DecorKind[];

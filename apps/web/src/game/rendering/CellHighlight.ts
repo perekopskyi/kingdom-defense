@@ -18,6 +18,8 @@ export interface BuildPreview {
  */
 export class CellHighlight {
   private readonly graphics = new Graphics({ label: 'cell-highlight' });
+  /** Cell grid, shown only while choosing where to build. */
+  private readonly grid = new Graphics({ label: 'build-grid', visible: false });
   private hovered: GridPoint | null = null;
   private preview: BuildPreview | null = null;
   onCellClick: CellClickHandler | null = null;
@@ -28,7 +30,8 @@ export class CellHighlight {
     inputLayer: Container,
     overlay: Container,
   ) {
-    overlay.addChild(this.graphics);
+    overlay.addChild(this.grid, this.graphics);
+    this.drawGrid();
     inputLayer.eventMode = 'static';
     inputLayer.cursor = 'pointer';
     inputLayer.hitArea = new Rectangle(0, 0, map.width, map.height);
@@ -39,12 +42,21 @@ export class CellHighlight {
 
   setPreview(preview: BuildPreview | null): void {
     this.preview = preview;
+    this.grid.visible = preview !== null;
     this.refresh();
   }
 
   /** Re-evaluates the highlight, e.g. after gold or towers changed. */
   refresh(): void {
     this.draw(this.hovered);
+  }
+
+  private drawGrid(): void {
+    const { cols, rows, cellSize: size } = this.map;
+    const g = this.grid;
+    for (let col = 1; col < cols; col++) g.moveTo(col * size, 0).lineTo(col * size, rows * size);
+    for (let row = 1; row < rows; row++) g.moveTo(0, row * size).lineTo(cols * size, row * size);
+    g.stroke({ width: 2, color: 0x1e140c, alpha: 0.18 });
   }
 
   private cellAt(event: FederatedPointerEvent): GridPoint | null {

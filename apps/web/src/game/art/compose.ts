@@ -74,3 +74,12 @@ export function silhouette(rows: FrameRows, outline = 'k', fill = 'w'): string[]
     [...row].map((char) => (char === TRANSPARENT || char === outline ? char : fill)).join(''),
   );
 }
+
+/** Rotates the art a quarter turn clockwise. */
+export function rotate(rows: FrameRows): string[] {
+  const height = rows.length;
+  const width = rows[0]?.length ?? 0;
+  return Array.from({ length: width }, (_, x) =>
+    Array.from({ length: height }, (_, y) => rows[height - 1 - y]![x]!).join(''),
+  );
+}

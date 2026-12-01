@@ -8,7 +8,7 @@ import type { Gameplay } from '../core/createGameplay';
 import { TOWERS, type TowerType } from '../config/towers';
 import type { EntityId } from '../entities/Entity';
 import { SceneManager } from './SceneManager';
-import { drawMap } from './MapRenderer';
+import { MapView } from './MapRenderer';
 import { TextureManager } from './TextureManager';
 import { EntityRenderer } from './EntityRenderer';
 import { CellHighlight, type CellClickHandler } from './CellHighlight';
@@ -28,6 +28,7 @@ export class PixiRenderer implements Renderer {
   private readonly highlight: CellHighlight;
   private readonly animations = new AnimationManager();
   private readonly effects: EffectsRenderer;
+  private readonly mapView: MapView;
   private lastFrameMs: number | null = null;
   /** Real seconds of unpaused rendering; drives sprite animation. */
   private animationTime = 0;
@@ -44,6 +45,13 @@ export class PixiRenderer implements Renderer {
     private readonly host: HTMLElement,
     private readonly gameplay: Gameplay,
   ) {
+    this.mapView = new MapView(
+      gameplay.map,
+      textures,
+      gameplay.world,
+      scene.layer('map'),
+      scene.layer('units'),
+    );
     let effects: EffectsRenderer | null = null;
     this.entities = new EntityRenderer(gameplay.world, scene, textures, {
       towerShown: (view) => effects?.playBuild(view),
@@ -88,7 +96,6 @@ export class PixiRenderer implements Renderer {
     host.appendChild(app.canvas);
 
     const scene = new SceneManager(app.stage);
-    drawMap(scene.layer('map'), gameplay.map.config);
     const textures = new TextureManager(app.renderer);
     return new PixiRenderer(app, scene, textures, host, gameplay);
   }
@@ -142,6 +149,7 @@ export class PixiRenderer implements Renderer {
       this.animations.update(dt);
       this.effects.update(dt);
     }
+    this.mapView.update(this.animationTime);
     this.entities.sync(this.animationTime);
     this.drawSelection();
     this.app.render();
@@ -152,6 +160,7 @@ export class PixiRenderer implements Renderer {
     this.destroyed = true;
     this.resizeObserver.disconnect();
     this.effects.destroy();
+    this.mapView.destroy();
     this.animations.destroy();
     this.app.destroy({ removeView: true }, { children: true });
     this.textures.destroy();

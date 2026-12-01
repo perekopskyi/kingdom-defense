@@ -1,7 +1,7 @@
 import { Graphics, Rectangle, Texture, type Renderer } from 'pixi.js';
 import { ANIMATIONS, type AnimationKey } from '../art/animations';
 import { PIXEL_SCALE } from '../art/palette';
-import { packAtlas } from '../art/pixelArt';
+import { packAtlas, type Atlas, type PixelAnimation } from '../art/pixelArt';
 import type { EnemyType } from '../config/enemies';
 
 export type TextureKey = `enemy:${EnemyType}` | 'pixel' | 'spark' | 'ring';
@@ -19,6 +19,7 @@ export class TextureManager {
   private readonly textures = new Map<TextureKey, Texture>();
   private readonly animations = new Map<AnimationKey, Texture[]>();
   private atlas: Texture | null = null;
+  private readonly images: Texture[] = [];
 
   constructor(private readonly renderer: Renderer) {
     this.bakeAtlas();
@@ -105,21 +106,30 @@ export class TextureManager {
     this.animations.clear();
     this.atlas?.destroy(true);
     this.atlas = null;
+    for (const image of this.images) image.destroy(true);
+    this.images.length = 0;
+  }
+
+  /**
+   * A one-off pixel-art image too big for the shared atlas (e.g. the map ground), upscaled
+   * by PIXEL_SCALE with hard edges. The manager owns it and frees it on destroy.
+   */
+  bakeImage(image: PixelAnimation): Texture {
+    const atlas = packAtlas({ image }, PIXEL_SCALE, image.width * PIXEL_SCALE + 8);
+    const base = canvasTexture(atlas);
+    this.images.push(base);
+    const [rect] = atlas.frames.image;
+    return new Texture({
+      source: base.source,
+      frame: new Rectangle(rect!.x, rect!.y, rect!.width, rect!.height),
+    });
   }
 
   /** Draws every pixel-art frame into one canvas sampled with hard (nearest) edges. */
   private bakeAtlas(): void {
     const atlas = packAtlas(ANIMATIONS, PIXEL_SCALE);
-    const canvas = document.createElement('canvas');
-    canvas.width = atlas.width;
-    canvas.height = atlas.height;
-    const context = canvas.getContext('2d');
-    if (!context) throw new Error('2D canvas is not available');
-    context.putImageData(new ImageData(atlas.pixels, atlas.width, atlas.height), 0, 0);
-
-    this.atlas = Texture.from(canvas, true);
+    this.atlas = canvasTexture(atlas);
     const { source } = this.atlas;
-    source.scaleMode = 'nearest';
     for (const key of Object.keys(atlas.frames) as AnimationKey[]) {
       this.animations.set(
         key,
@@ -147,4 +157,17 @@ function creature(radius: number, color: number): Graphics {
     .fill(0xffe0a0)
     .circle(radius / 3, -radius / 4, eye)
     .fill(0xffe0a0);
+}
+
+/** Uploads packed RGBA pixels as one texture sampled with hard (nearest) edges. */
+function canvasTexture(atlas: Atlas<string>): Texture {
+  const canvas = document.createElement('canvas');
+  canvas.width = atlas.width;
+  canvas.height = atlas.height;
+  const context = canvas.getContext('2d');
+  if (!context) throw new Error('2D canvas is not available');
+  context.putImageData(new ImageData(atlas.pixels, atlas.width, atlas.height), 0, 0);
+  const texture = Texture.from(canvas, true);
+  texture.source.scaleMode = 'nearest';
+  return texture;
 }

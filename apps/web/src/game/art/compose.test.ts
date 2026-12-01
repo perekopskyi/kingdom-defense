@@ -1,5 +1,15 @@
 import { describe, expect, it } from 'vitest';
-import { mirror, overlay, patch, scale2, shift, silhouette, squash, stack } from './compose';
+import {
+  mirror,
+  overlay,
+  patch,
+  rotate,
+  scale2,
+  shift,
+  silhouette,
+  squash,
+  stack,
+} from './compose';
 
 describe('compose', () => {
   it('stacks row blocks', () => {
@@ -44,5 +54,10 @@ describe('compose', () => {
 
   it('turns art into a white silhouette that keeps its outline', () => {
     expect(silhouette(['.kGk.', 'krrek'])).toEqual(['.kwk.', 'kwwwk']);
+  });
+
+  it('rotates a quarter turn clockwise', () => {
+    expect(rotate(['ab', 'cd', 'ef'])).toEqual(['eca', 'fdb']);
+    expect(rotate(rotate(rotate(rotate(['ab', 'cd']))))).toEqual(['ab', 'cd']);
   });
 });
