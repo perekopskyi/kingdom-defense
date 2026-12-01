@@ -153,6 +153,15 @@ export function towerIdle(type: TowerType, level: TowerLevel): FrameRows[] {
   return TOPS[type].idle.map((top) => tower(top, level));
 }
 
+/** The tower rises out of the ground row by row, for building and upgrading. */
+export function towerBuild(type: TowerType, level: TowerLevel): FrameRows[] {
+  const full = tower(TOPS[type].idle[0], level);
+  return [5, 10, 15, 20].map((visible) => [
+    ...Array<string>(full.length - visible).fill(BLANK),
+    ...full.slice(full.length - visible),
+  ]);
+}
+
 /** Recoil (top sinks a pixel into the base), flash, settle. */
 export function towerShot(type: TowerType, level: TowerLevel): FrameRows[] {
   const { idle, flash } = TOPS[type];

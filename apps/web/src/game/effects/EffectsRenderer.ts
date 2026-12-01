@@ -5,6 +5,7 @@ import type { MapSystem } from '../systems/MapSystem';
 import type { AnimationManager } from '../animations/AnimationManager';
 import type { TextureManager } from '../rendering/TextureManager';
 import { RING_RADIUS } from '../rendering/TextureManager';
+import { muzzleLift } from '../rendering/muzzle';
 import type { SceneManager } from '../rendering/SceneManager';
 import type { EntityRenderer, TowerView } from '../rendering/EntityRenderer';
 import type { Position } from '../components/Position';
@@ -18,6 +19,7 @@ import {
   IMPACT,
   POISON_BUBBLES,
   SMOKE,
+  TRAIL,
   UPGRADE_SPARKLE,
   deathBurst,
 } from './particlePresets';
@@ -36,6 +38,9 @@ const STRIKE_FRAME_SECONDS = 0.12;
 /** Seconds between bubble puffs over poisoned enemies. */
 const POISON_BUBBLE_INTERVAL = 0.2;
 
+/** Seconds between trail specks behind each projectile. */
+const TRAIL_INTERVAL = 0.04;
+
 /**
  * Turns simulation events into visual feedback: particles, GSAP tweens, floating numbers
  * and screen shake. Everything is pooled and capped so heavy waves cannot flood the scene.
@@ -50,6 +55,7 @@ export class EffectsRenderer {
   private readonly cleanups: (() => void)[] = [];
   private readonly shakeState = { strength: 0 };
   private poisonBubbleTimer = 0;
+  private trailTimer = 0;
 
   constructor(
     private readonly world: World,
@@ -82,6 +88,7 @@ export class EffectsRenderer {
   /** Called when a tower view first appears. */
   playBuild(view: TowerView): void {
     this.animations.killTweensOf(...view.animationTargets);
+    view.build();
     this.animations.fromTo(
       view.scale,
       { x: 0.2, y: 0.2 },
@@ -99,6 +106,14 @@ export class EffectsRenderer {
         if (enemy.poison.remaining > 0) {
           this.particles.burst(enemy.position.x, enemy.position.y - 14, POISON_BUBBLES);
         }
+      }
+    }
+    this.trailTimer -= dt;
+    if (this.trailTimer <= 0) {
+      this.trailTimer += TRAIL_INTERVAL;
+      for (const projectile of this.world.projectiles) {
+        const y = projectile.position.y - muzzleLift(projectile, this.world);
+        this.particles.burst(projectile.position.x, y, TRAIL[projectile.visual]);
       }
     }
     this.particles.update(dt);
@@ -127,6 +142,7 @@ export class EffectsRenderer {
         this.ring(tower.position, 20, tower.attack.range, 0xffd76a, 0.6);
         const view = this.entities.towerView(tower.id);
         if (view) {
+          view.build();
           this.animations.killTweensOf(view.scale);
           this.animations
             .timeline()
@@ -139,15 +155,8 @@ export class EffectsRenderer {
         this.floatText(tower.position, `+${refund}`, 0xffd76a, 1.1);
       }),
       events.on('projectileFired', ({ projectile }) => {
-        const view = this.entities.towerView(projectile.sourceTowerId);
-        if (!view) return;
-        view.fire();
-        this.animations.killTweensOf(view.body.scale);
-        this.animations.fromTo(
-          view.body.scale,
-          { x: 0.86, y: 0.86 },
-          { x: 1, y: 1, duration: 0.18, ease: 'back.out(3)' },
-        );
+        // The shot's recoil frame does the squash; scaling pixel art would smear its grid.
+        this.entities.towerView(projectile.sourceTowerId)?.fire();
       }),
       events.on('projectileHit', ({ projectile, enemy, damage }) => {
         this.entities.enemyView(enemy.id)?.flash();

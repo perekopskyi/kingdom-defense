@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { ANIMATIONS, ENEMY_ART } from './animations';
+import { ANIMATIONS, ENEMY_ART, PROJECTILE_ART, towerAnimation } from './animations';
+import { TOWERS, type TowerType } from '../config/towers';
 import { PIXEL_SCALE } from './palette';
 import { packAtlas } from './pixelArt';
 
@@ -40,6 +41,25 @@ describe('game animations', () => {
         ANIMATIONS[art.walk].height,
       ]);
       expect(art.strikeLift ?? []).toHaveLength(strike.frames.length);
+    }
+  });
+
+  it('draw every tower type at every level, clamping levels outside the art', () => {
+    const frameCounts = { idle: 2, shot: 3, build: 4 } as const;
+    for (const type of Object.keys(TOWERS) as TowerType[]) {
+      for (const level of [0, 1, 2, 3, 4, 2.5]) {
+        for (const kind of ['idle', 'shot', 'build'] as const) {
+          const animation = ANIMATIONS[towerAnimation(type, level, kind)];
+          expect(animation.frames).toHaveLength(frameCounts[kind]);
+          expect([animation.width, animation.height]).toEqual([16, 20]);
+        }
+      }
+    }
+  });
+
+  it('give every projectile visual its frames', () => {
+    for (const art of Object.values(PROJECTILE_ART)) {
+      expect(ANIMATIONS[art.frames].frames.length).toBeGreaterThanOrEqual(1);
     }
   });
 });

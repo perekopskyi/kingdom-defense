@@ -1,4 +1,4 @@
-import { Container, Sprite } from 'pixi.js';
+import { Container, Sprite, type Texture } from 'pixi.js';
 import { ANIMATIONS, ENEMY_ART, PROJECTILE_ART, towerAnimation } from '../art/animations';
 import { PIXEL_SCALE } from '../art/palette';
 import type { World } from '../core/World';
@@ -6,6 +6,7 @@ import type { EnemyEntity, TowerEntity } from '../entities/Entity';
 import type { TextureManager } from './TextureManager';
 import type { SceneManager } from './SceneManager';
 import { ViewPool } from './ViewPool';
+import { muzzleLift } from './muzzle';
 
 const HEALTH_BAR = {
   /** Cells across a normal enemy's bar; the boss gets twice as many. */
@@ -21,8 +22,9 @@ const HEALTH_BAR = {
 const HIT_FLASH_SECONDS = 0.07;
 const POISON_TINT = 0xa8ff8a;
 const SHADOW_ALPHA = 0.28;
-/** Tower art is 20 art pixels tall; this puts its feet 2 px above the cell's bottom edge. */
-const TOWER_ANCHOR_Y = 0.625;
+/** World pixels from a tower's cell centre down to its feet: the cell's bottom edge. */
+const TOWER_FEET = 32;
+const BUILD_FRAME_SECONDS = 0.08;
 const IDLE_FPS = 2;
 const SHOT_FRAME_SECONDS = 0.07;
 const PROJECTILE_FPS = 10;
@@ -96,8 +98,9 @@ export class EnemyView extends Container {
   /** `time` drives procedural sprite animation (walk bob, wing flap). */
   update(enemy: EnemyEntity, time: number): void {
     this.position.set(enemy.position.x, enemy.position.y);
-    // Lower on screen means nearer the viewer, so it draws on top.
-    this.zIndex = enemy.position.y + (enemy.flying ? FLYER_LAYER : 0);
+    // Sorted by where it touches the ground (towers too): nearer the viewer draws on top.
+    this.zIndex =
+      enemy.position.y + this.body.texture.height / 2 + (enemy.flying ? FLYER_LAYER : 0);
     this.body.tint = enemy.poison.remaining > 0 ? POISON_TINT : 0xffffff;
     if (this.lastX !== null) {
       const dx = enemy.position.x - this.lastX;
@@ -194,54 +197,91 @@ export class EnemyView extends Container {
 
 export class TowerView extends Container {
   readonly body: Sprite;
-  /** Set by `fire()`; the shot starts on the next update so it uses render time. */
+  /** Set by `fire()`/`build()`; they start on the next update so they use render time. */
   private pendingShot = false;
+  private pendingBuild = false;
   private shotStartedAt: number | null = null;
+  private buildStartedAt: number | null = null;
 
   constructor(private readonly textures: TextureManager) {
     super({ label: 'tower' });
-    // Feet on the cell's bottom edge; the top rises into the cell above.
+    // The view's origin is the tower's feet, so build and upgrade tweens grow it from the
+    // ground; the top rises into the cell above.
     this.body = new Sprite({
       texture: textures.getFrames(towerAnimation('archer', 1, 'idle'))[0]!,
-      anchor: { x: 0.5, y: TOWER_ANCHOR_Y },
+      anchor: { x: 0.5, y: 1 },
     });
     this.addChild(this.body);
   }
 
-  /** Plays the shot animation from the start. */
+  /** Plays the shot animation, unless one has only just started. */
   fire(): void {
     this.pendingShot = true;
+  }
+
+  /** Plays the tower rising out of the ground, e.g. when built or upgraded. */
+  build(): void {
+    this.pendingBuild = true;
   }
 
   /** Forgets the previous tower when the pool hands this view to a new one. */
   reset(): void {
     this.pendingShot = false;
+    this.pendingBuild = false;
     this.shotStartedAt = null;
+    this.buildStartedAt = null;
   }
 
   update(tower: TowerEntity, time: number): void {
-    this.position.set(tower.position.x, tower.position.y);
-    this.zIndex = tower.position.y;
-    if (this.pendingShot) {
-      this.pendingShot = false;
-      this.shotStartedAt = time;
-    }
-    if (this.shotStartedAt !== null) {
-      const shot = this.textures.getFrames(towerAnimation(tower.type, tower.level, 'shot'));
-      const frame = Math.floor((time - this.shotStartedAt) / SHOT_FRAME_SECONDS);
-      if (frame < shot.length) {
-        this.body.texture = shot[frame]!;
-        return;
-      }
-      this.shotStartedAt = null;
-    }
-    const idle = this.textures.getFrames(towerAnimation(tower.type, tower.level, 'idle'));
-    this.body.texture = idle[Math.floor((time + tower.id * 0.7) * IDLE_FPS) % idle.length]!;
+    const feet = tower.position.y + TOWER_FEET;
+    this.position.set(tower.position.x, feet);
+    this.zIndex = feet;
+    this.startPending(time);
+    this.body.texture =
+      this.playing(tower, 'build', this.buildStartedAt, BUILD_FRAME_SECONDS, time) ??
+      this.playing(tower, 'shot', this.shotStartedAt, SHOT_FRAME_SECONDS, time) ??
+      this.idleFrame(tower, time);
   }
 
   /** Every object GSAP may animate on this view. */
   get animationTargets(): object[] {
     return [this, this.scale, this.body, this.body.scale];
+  }
+
+  private startPending(time: number): void {
+    if (this.pendingBuild) {
+      this.pendingBuild = false;
+      this.buildStartedAt = time;
+    }
+    if (this.pendingShot) {
+      this.pendingShot = false;
+      // Fast towers fire again before a shot ends; restarting every time would flicker
+      // between the first two frames, so a shot keeps going until it has flashed.
+      const elapsed = this.shotStartedAt === null ? Infinity : time - this.shotStartedAt;
+      if (elapsed >= 2 * SHOT_FRAME_SECONDS) this.shotStartedAt = time;
+    }
+  }
+
+  /** The current frame of a one-shot animation, or null once it has finished. */
+  private playing(
+    tower: TowerEntity,
+    kind: 'build' | 'shot',
+    startedAt: number | null,
+    frameSeconds: number,
+    time: number,
+  ): Texture | null {
+    if (startedAt === null) return null;
+    const frames = this.textures.getFrames(towerAnimation(tower.type, tower.level, kind));
+    const frame = frames[Math.floor((time - startedAt) / frameSeconds)];
+    if (frame) return frame;
+    if (kind === 'build') this.buildStartedAt = null;
+    else this.shotStartedAt = null;
+    return null;
+  }
+
+  private idleFrame(tower: TowerEntity, time: number): Texture {
+    const idle = this.textures.getFrames(towerAnimation(tower.type, tower.level, 'idle'));
+    return idle[Math.floor((time + tower.id * 0.7) * IDLE_FPS) % idle.length]!;
   }
 }
 
@@ -264,22 +304,18 @@ export class EntityRenderer {
     private readonly textures: TextureManager,
     hooks: EntityRendererHooks = {},
   ) {
-    scene.layer('enemies').sortableChildren = true;
+    const units = scene.layer('units');
+    units.sortableChildren = true;
     const shadows = scene.layer('shadows');
     const bars = scene.layer('healthBars');
-    this.enemies = new ViewPool(
-      scene.layer('enemies'),
-      () => new EnemyView(textures, shadows, bars),
-      {
-        onShow: (_id, view) => view.reset(),
-        onRelease: (view) => {
-          view.hide();
-          hooks.released?.([view, view.body, view.body.scale]);
-        },
+    this.enemies = new ViewPool(units, () => new EnemyView(textures, shadows, bars), {
+      onShow: (_id, view) => view.reset(),
+      onRelease: (view) => {
+        view.hide();
+        hooks.released?.([view, view.body, view.body.scale]);
       },
-    );
-    scene.layer('towers').sortableChildren = true;
-    this.towers = new ViewPool(scene.layer('towers'), () => new TowerView(textures), {
+    });
+    this.towers = new ViewPool(units, () => new TowerView(textures), {
       onShow: (_id, view) => {
         view.reset();
         hooks.towerShown?.(view);
@@ -293,7 +329,8 @@ export class EntityRenderer {
     });
     this.projectiles = new ViewPool(
       scene.layer('projectiles'),
-      () => new Sprite({ texture: textures.getFrames('projectile:arrow')[0]!, anchor: 0.5 }),
+      () =>
+        new Sprite({ texture: textures.getFrames(PROJECTILE_ART.arrow.frames)[0]!, anchor: 0.5 }),
     );
   }
 
@@ -319,13 +356,19 @@ export class EntityRenderer {
     this.projectiles.beginFrame();
     for (const projectile of world.projectiles) {
       const view = this.projectiles.acquire(projectile.id);
-      const frames = this.textures.getFrames(PROJECTILE_ART[projectile.visual]);
+      const art = PROJECTILE_ART[projectile.visual];
+      const frames = this.textures.getFrames(art.frames);
       view.texture = frames[Math.floor(time * PROJECTILE_FPS) % frames.length]!;
-      view.position.set(projectile.position.x, projectile.position.y);
-      view.rotation = Math.atan2(
-        projectile.destination.y - projectile.position.y,
-        projectile.destination.x - projectile.position.x,
+      view.position.set(
+        projectile.position.x,
+        projectile.position.y - muzzleLift(projectile, world),
       );
+      view.rotation = art.rotates
+        ? Math.atan2(
+            projectile.destination.y - projectile.position.y,
+            projectile.destination.x - projectile.position.x,
+          )
+        : 0;
     }
     this.projectiles.endFrame();
   }

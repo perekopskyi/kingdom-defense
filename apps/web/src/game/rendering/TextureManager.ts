@@ -3,16 +3,8 @@ import { ANIMATIONS, type AnimationKey } from '../art/animations';
 import { PIXEL_SCALE } from '../art/palette';
 import { packAtlas } from '../art/pixelArt';
 import type { EnemyType } from '../config/enemies';
-import type { ProjectileVisual, TowerType } from '../config/towers';
 
-export type TextureKey =
-  | `enemy:${EnemyType}`
-  | `tower:${TowerType}`
-  | `projectile:${ProjectileVisual}`
-  | 'pixel'
-  | 'pip'
-  | 'spark'
-  | 'ring';
+export type TextureKey = `enemy:${EnemyType}` | 'pixel' | 'spark' | 'ring';
 
 const OUTLINE = { width: 3, color: 0x1e140c } as const;
 
@@ -20,8 +12,8 @@ const OUTLINE = { width: 3, color: 0x1e140c } as const;
 export const RING_RADIUS = 64;
 
 /**
- * Generates every texture once from vector shapes and hands out shared references.
- * Placeholder art until real sprite sheets are added in Phase 4.
+ * Generates every texture once and hands out shared references: the pixel-art atlas, plus
+ * a few vector shapes for effects and the fallback art of enemies without pixel art.
  */
 export class TextureManager {
   private readonly textures = new Map<TextureKey, Texture>();
@@ -42,10 +34,6 @@ export class TextureManager {
     this.bake(
       'ring',
       new Graphics().circle(0, 0, RING_RADIUS).stroke({ width: 6, color: 0xffffff }),
-    );
-    this.bake(
-      'pip',
-      new Graphics().circle(0, 0, 3).fill(0xffd76a).stroke({ width: 1, color: 0x3d2a18 }),
     );
 
     this.bake('enemy:basic', creature(18, 0x8a2b2b));
@@ -92,44 +80,6 @@ export class TextureManager {
         .fill(0xffcf4a)
         .circle(11, -4, 5)
         .fill(0xffcf4a),
-    );
-
-    this.bake(
-      'tower:archer',
-      tower(0x7a5a3a, (g) => g.rect(-2, -20, 4, 16).fill(0x3d2a18)),
-    );
-    this.bake(
-      'tower:cannon',
-      tower(0x55595f, (g) => g.circle(0, 0, 9).fill(0x1f2124).rect(-4, -22, 8, 14).fill(0x1f2124)),
-    );
-    this.bake(
-      'tower:mage',
-      tower(0x3d4f8a, (g) => g.poly([0, -16, 10, 8, -10, 8]).fill(0x9fc2ff)),
-    );
-    this.bake(
-      'tower:poison',
-      tower(0x3f6b2f, (g) => g.circle(0, 2, 9).fill(0x9dff5a).circle(0, -10, 4).fill(0x9dff5a)),
-    );
-
-    this.bake(
-      'projectile:arrow',
-      new Graphics().rect(-8, -1.5, 16, 3).fill(0xf5e6c8).poly([8, -4, 14, 0, 8, 4]).fill(0xd0d0d0),
-    );
-    this.bake(
-      'projectile:cannonball',
-      new Graphics().circle(0, 0, 6).fill(0x1f2124).stroke({ width: 2, color: 0x6b6f75 }),
-    );
-    this.bake(
-      'projectile:bolt',
-      new Graphics()
-        .circle(0, 0, 7)
-        .fill({ color: 0x9fc2ff, alpha: 0.5 })
-        .circle(0, 0, 4)
-        .fill(0xffffff),
-    );
-    this.bake(
-      'projectile:venom',
-      new Graphics().circle(0, 0, 5).fill(0x9dff5a).stroke({ width: 1.5, color: 0x2c5a1a }),
     );
   }
 
@@ -197,14 +147,4 @@ function creature(radius: number, color: number): Graphics {
     .fill(0xffe0a0)
     .circle(radius / 3, -radius / 4, eye)
     .fill(0xffe0a0);
-}
-
-function tower(color: number, decorate: (g: Graphics) => Graphics): Graphics {
-  const g = new Graphics()
-    .roundRect(-24, -24, 48, 48, 8)
-    .fill(color)
-    .stroke(OUTLINE)
-    .circle(0, 0, 14)
-    .fill({ color: 0xffffff, alpha: 0.15 });
-  return decorate(g);
 }

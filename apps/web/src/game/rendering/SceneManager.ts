@@ -7,8 +7,9 @@ export const LAYERS = [
   'map',
   // Enemy shadows lie on the ground under every tower and enemy, flyers' included.
   'shadows',
-  'towers',
-  'enemies',
+  // Towers and enemies share one layer sorted by where they touch the ground, so an enemy
+  // walking behind a tall tower is hidden by it.
+  'units',
   'projectiles',
   // Health bars stay readable above every body, the boss's included.
   'healthBars',

@@ -10,7 +10,8 @@ import { ORC_DEATH_BODY, ORC_WALK } from './sprites/orc';
 import { POOF } from './sprites/poof';
 import { ARROW, BOLT, CANNONBALL, VENOM } from './sprites/projectiles';
 import { SHADOW } from './sprites/shadow';
-import { TOWER_LEVELS, towerIdle, towerShot, type TowerLevel } from './sprites/towers';
+import { TOWER_LEVELS, towerBuild, towerIdle, towerShot, type TowerLevel } from './sprites/towers';
+import { TOWERS } from '../config/towers';
 import { WOLF_DEATH_BODY, WOLF_RUN } from './sprites/wolf';
 
 const decode = (label: string, frames: readonly FrameRows[]) =>
@@ -23,22 +24,25 @@ const decodeFlash = (label: string, walk: readonly FrameRows[]) =>
     walk.map((frame) => silhouette(frame)),
   );
 
-const TOWER_TYPES: readonly TowerType[] = ['archer', 'cannon', 'mage', 'poison'];
+/** From the tower config, so a new tower type cannot be missed here. */
+const TOWER_TYPES = Object.keys(TOWERS) as TowerType[];
 
-type TowerAnimationKey = `tower:${TowerType}:${TowerLevel}:${'idle' | 'shot'}`;
+export type TowerAnimationKind = 'idle' | 'shot' | 'build';
+
+const TOWER_FRAMES: Readonly<
+  Record<TowerAnimationKind, (type: TowerType, level: TowerLevel) => FrameRows[]>
+> = { idle: towerIdle, shot: towerShot, build: towerBuild };
+
+type TowerAnimationKey = `tower:${TowerType}:${TowerLevel}:${TowerAnimationKind}`;
 
 const TOWER_ANIMATIONS = Object.fromEntries(
   TOWER_TYPES.flatMap((type) =>
-    TOWER_LEVELS.flatMap((level) => [
-      [
-        `tower:${type}:${level}:idle`,
-        decode(`tower:${type}:${level}:idle`, towerIdle(type, level)),
-      ],
-      [
-        `tower:${type}:${level}:shot`,
-        decode(`tower:${type}:${level}:shot`, towerShot(type, level)),
-      ],
-    ]),
+    TOWER_LEVELS.flatMap((level) =>
+      (Object.keys(TOWER_FRAMES) as TowerAnimationKind[]).map((kind) => {
+        const key = `tower:${type}:${level}:${kind}`;
+        return [key, decode(key, TOWER_FRAMES[kind](type, level))];
+      }),
+    ),
   ),
 ) as Record<TowerAnimationKey, PixelAnimation>;
 
@@ -138,15 +142,21 @@ export const ENEMY_ART: Partial<Record<EnemyType, EnemyArt>> = {
 export function towerAnimation(
   type: TowerType,
   level: number,
-  kind: 'idle' | 'shot',
+  kind: TowerAnimationKind,
 ): AnimationKey {
-  const drawn = Math.min(Math.max(level, 1), TOWER_LEVELS.length) as TowerLevel;
+  const drawn = Math.min(Math.max(Math.floor(level), 1), TOWER_LEVELS.length) as TowerLevel;
   return `tower:${type}:${drawn}:${kind}`;
 }
 
-export const PROJECTILE_ART: Readonly<Record<ProjectileVisual, AnimationKey>> = {
-  arrow: 'projectile:arrow',
-  cannonball: 'projectile:cannonball',
-  bolt: 'projectile:bolt',
-  venom: 'projectile:venom',
+export interface ProjectileArt {
+  readonly frames: AnimationKey;
+  /** Turned along the flight path; round shots keep their light from the top left. */
+  readonly rotates: boolean;
+}
+
+export const PROJECTILE_ART: Readonly<Record<ProjectileVisual, ProjectileArt>> = {
+  arrow: { frames: 'projectile:arrow', rotates: true },
+  cannonball: { frames: 'projectile:cannonball', rotates: false },
+  bolt: { frames: 'projectile:bolt', rotates: false },
+  venom: { frames: 'projectile:venom', rotates: false },
 };
