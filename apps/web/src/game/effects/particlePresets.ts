@@ -111,3 +111,14 @@ export const BASE_HIT: BurstConfig = {
   tint: [0xff5b5b, 0xffb0b0],
   scale: [0.9, 0.1],
 };
+
+/** Rises from a poisoned enemy every few frames; readable on any sprite colour. */
+export const POISON_BUBBLES: BurstConfig = {
+  count: 2,
+  speed: [5, 20],
+  life: [0.4, 0.7],
+  tint: [0x9dff5a, 0xd4ff9a, 0x5fd13a],
+  scale: [0.85, 0.3],
+  gravity: -60,
+  jitter: 10,
+};

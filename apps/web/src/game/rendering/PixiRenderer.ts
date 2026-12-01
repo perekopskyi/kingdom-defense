@@ -178,6 +178,6 @@ export class PixiRenderer implements Renderer {
     const height = Math.max(this.host.clientHeight, 1);
     this.app.renderer.resize(width, height);
     const { map } = this.gameplay;
-    this.scene.fit(width, height, map.width, map.height);
+    this.scene.fit(width, height, map.width, map.height, this.app.renderer.resolution);
   }
 }

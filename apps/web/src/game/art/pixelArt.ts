@@ -16,6 +16,8 @@ export type FrameRows = readonly string[];
 export interface PixelAnimation {
   readonly width: number;
   readonly height: number;
+  /** First row that has an opaque pixel in any frame; `height` when all are empty. */
+  readonly opaqueTop: number;
   /** RGBA bytes per frame, `width * height * 4` long. */
   readonly frames: readonly Uint8ClampedArray[];
 }
@@ -46,7 +48,8 @@ export function decodeFrame(rows: FrameRows, palette: Palette, label = 'frame'):
       data[i + 3] = 0xff;
     }
   });
-  return { width, height, frames: [data] };
+  const firstOpaque = rows.findIndex((row) => [...row].some((char) => char !== TRANSPARENT));
+  return { width, height, opaqueTop: firstOpaque === -1 ? height : firstOpaque, frames: [data] };
 }
 
 /** Decodes every frame of an animation and checks they share one size. */
@@ -65,7 +68,12 @@ export function decodeAnimation(
       );
     }
   });
-  return { width, height, frames: decoded.map((frame) => frame.frames[0]!) };
+  return {
+    width,
+    height,
+    opaqueTop: Math.min(...decoded.map((frame) => frame.opaqueTop)),
+    frames: decoded.map((frame) => frame.frames[0]!),
+  };
 }
 
 /** Where one frame sits in the atlas, in atlas pixels (already scaled). */

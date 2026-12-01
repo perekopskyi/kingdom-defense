@@ -29,6 +29,20 @@ describe('decodeFrame', () => {
     );
   });
 
+  it('finds the first opaque row', () => {
+    expect(decodeFrame(['..', '.r', 'g.'], PALETTE).opaqueTop).toBe(1);
+    expect(decodeFrame(['..'], PALETTE).opaqueTop).toBe(1);
+    expect(
+      decodeAnimation(
+        [
+          ['..', 'r.'],
+          ['g.', '..'],
+        ],
+        PALETTE,
+      ).opaqueTop,
+    ).toBe(0);
+  });
+
   it('rejects empty frames', () => {
     expect(() => decodeFrame([], PALETTE)).toThrow('no rows');
   });

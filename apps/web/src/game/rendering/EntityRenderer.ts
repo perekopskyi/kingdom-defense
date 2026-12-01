@@ -1,5 +1,6 @@
 import { Container, Sprite } from 'pixi.js';
-import { ENEMY_ART } from '../art/animations';
+import { ANIMATIONS, ENEMY_ART } from '../art/animations';
+import { PIXEL_SCALE } from '../art/palette';
 import type { World } from '../core/World';
 import type { EnemyEntity, TowerEntity } from '../entities/Entity';
 import type { TextureManager } from './TextureManager';
@@ -92,7 +93,10 @@ export class EnemyView extends Container {
   private updateHealthBar(enemy: EnemyEntity): void {
     const ratio = Math.max(0, Math.min(1, enemy.health.current / enemy.health.max));
     const width = enemy.boss ? HEALTH_BAR.width * 2 : HEALTH_BAR.width;
-    const top = -this.body.texture.height / 2 - 10;
+    const art = ENEMY_ART[enemy.type];
+    // Pixel art often has empty rows above the head; sit the bar on the drawn top instead.
+    const drawnTop = art ? ANIMATIONS[art.walk].opaqueTop * PIXEL_SCALE : 0;
+    const top = -this.body.texture.height / 2 + drawnTop - 10;
     this.barBack.position.set(-width / 2, top);
     this.barBack.width = width;
     this.barBack.height = HEALTH_BAR.height;

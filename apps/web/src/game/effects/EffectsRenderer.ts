@@ -1,4 +1,4 @@
-import { BitmapText, Container, Sprite } from 'pixi.js';
+import { BitmapText, Container, Sprite, type Texture } from 'pixi.js';
 import { ENEMY_ART, type AnimationKey } from '../art/animations';
 import type { World } from '../core/World';
 import type { MapSystem } from '../systems/MapSystem';
@@ -16,6 +16,7 @@ import {
   COINS,
   EXPLOSION,
   IMPACT,
+  POISON_BUBBLES,
   SMOKE,
   UPGRADE_SPARKLE,
   deathBurst,
@@ -32,6 +33,9 @@ const DAMAGE_STYLE = {
 /** How long each frame of a death animation stays on screen. */
 const DEATH_FRAME_SECONDS = 0.09;
 
+/** Seconds between bubble puffs over poisoned enemies. */
+const POISON_BUBBLE_INTERVAL = 0.2;
+
 /**
  * Turns simulation events into visual feedback: particles, GSAP tweens, floating numbers
  * and screen shake. Everything is pooled and capped so heavy waves cannot flood the scene.
@@ -45,6 +49,7 @@ export class EffectsRenderer {
   private readonly textLayer = new Container({ label: 'floating-text' });
   private readonly cleanups: (() => void)[] = [];
   private readonly shakeState = { strength: 0 };
+  private poisonBubbleTimer = 0;
 
   constructor(
     private readonly world: World,
@@ -87,6 +92,15 @@ export class EffectsRenderer {
 
   /** Advances particles by real elapsed time. */
   update(dt: number): void {
+    this.poisonBubbleTimer -= dt;
+    if (this.poisonBubbleTimer <= 0) {
+      this.poisonBubbleTimer += POISON_BUBBLE_INTERVAL;
+      for (const enemy of this.world.enemies) {
+        if (enemy.poison.remaining > 0) {
+          this.particles.burst(enemy.position.x, enemy.position.y - 14, POISON_BUBBLES);
+        }
+      }
+    }
     this.particles.update(dt);
     this.scene.applyShake();
   }
@@ -218,13 +232,8 @@ export class EffectsRenderer {
     const sprite = this.ghosts.acquire();
     if (!sprite) return;
     const frames = this.textures.getFrames(key);
-    sprite.texture = frames[0]!;
-    sprite.position.set(at.x, at.y);
-    sprite.rotation = 0;
-    sprite.alpha = 1;
-    sprite.scale.set(facing, 1);
-    sprite.tint = 0xffffff;
-    sprite.visible = true;
+    showGhost(sprite, frames[0]!, at);
+    sprite.scale.x = facing;
     const playhead = { frame: 0 };
     this.animations.to(playhead, {
       frame: frames.length,
@@ -244,13 +253,7 @@ export class EffectsRenderer {
   private ghost(at: Position, texture: Parameters<TextureManager['get']>[0], duration: number) {
     const ghost = this.ghosts.acquire();
     if (!ghost) return;
-    ghost.texture = this.textures.get(texture);
-    ghost.position.set(at.x, at.y);
-    ghost.rotation = 0;
-    ghost.alpha = 1;
-    ghost.scale.set(1);
-    ghost.tint = 0xffffff;
-    ghost.visible = true;
+    showGhost(ghost, this.textures.get(texture), at);
     this.animations.to(ghost.scale, { x: 0.2, y: 0.2, duration, ease: 'back.in(2)' });
     this.animations.to(ghost, {
       rotation: Math.PI * 0.75,
@@ -310,4 +313,15 @@ export class EffectsRenderer {
       },
     });
   }
+}
+
+/** Resets a pooled ghost sprite, whichever effect used it last. */
+function showGhost(sprite: Sprite, texture: Texture, at: Position): void {
+  sprite.texture = texture;
+  sprite.position.set(at.x, at.y);
+  sprite.rotation = 0;
+  sprite.alpha = 1;
+  sprite.scale.set(1);
+  sprite.tint = 0xffffff;
+  sprite.visible = true;
 }
