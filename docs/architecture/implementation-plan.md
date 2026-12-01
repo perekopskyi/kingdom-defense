@@ -33,9 +33,9 @@ Acceptance criteria:
 6. `ProjectileSystem`: pooled projectiles, homing movement, hit detection.
 7. Pixi renderer for map, towers, enemies, projectiles with sprite pools.
 
-Deliverable: one tower type kills one enemy type. Enemies come from a temporary `PrototypeSpawner`; towers are free until the economy lands. See [engine architecture](engine.md).
+Deliverable: one tower type kills one enemy type. See [engine architecture](engine.md).
 
-## Phase 3 — MVP gameplay
+## Phase 3 — MVP gameplay (done)
 
 1. Tower configs: Archer, Cannon (AoE), Mage (multi-target), Poison (DoT).
 2. Enemy configs: Basic, Fast, Tank, Flying (only some towers can hit it), Boss.

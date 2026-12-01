@@ -1,36 +1,23 @@
 import { GameState } from '@kd/shared';
+import { useGameStore } from '../stores/gameStore';
 
 interface Props {
-  gameState: GameState;
-  baseHealth: number;
-  maxBaseHealth: number;
   onStartWave: () => void;
   onTogglePause: () => void;
 }
 
-export function GameControls({
-  gameState,
-  baseHealth,
-  maxBaseHealth,
-  onStartWave,
-  onTogglePause,
-}: Props) {
-  const paused = gameState === GameState.Paused;
+export function GameControls({ onStartWave, onTogglePause }: Props) {
+  const gameState = useGameStore((s) => s.gameState);
+  const wave = useGameStore((s) => s.wave);
   return (
-    <div className="hud">
-      <span className="hud-health" data-testid="base-health" title="Base health">
-        ♥ {baseHealth}/{maxBaseHealth}
-      </span>
-      <span className="hud-state" data-testid="game-state">
-        {gameState}
-      </span>
+    <div className="controls">
       {gameState === GameState.Preparing && (
-        <button type="button" onClick={onStartWave}>
-          Start wave
+        <button type="button" className="primary" onClick={onStartWave}>
+          {wave === 0 ? 'Start first wave' : 'Next wave'}
         </button>
       )}
-      <button type="button" onClick={onTogglePause}>
-        {paused ? 'Resume' : 'Pause'}
+      <button type="button" onClick={onTogglePause} aria-label="Pause">
+        Pause
       </button>
     </div>
   );

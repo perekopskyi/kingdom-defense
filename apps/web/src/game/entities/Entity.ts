@@ -3,8 +3,9 @@ import type { Position } from '../components/Position';
 import type { Health } from '../components/Health';
 import type { Movement } from '../components/Movement';
 import type { Attack } from '../components/Attack';
+import type { PoisonEffect } from '../components/StatusEffects';
 import type { EnemyType } from '../config/enemies';
-import type { TowerType } from '../config/towers';
+import type { DamageType, PoisonStats, ProjectileVisual, TowerType } from '../config/towers';
 
 export type EntityId = number;
 
@@ -21,6 +22,8 @@ export interface EnemyEntity extends EntityBase {
   readonly reward: number;
   readonly baseDamage: number;
   readonly flying: boolean;
+  readonly boss: boolean;
+  readonly poison: PoisonEffect;
 }
 
 export interface TowerEntity extends EntityBase {
@@ -31,6 +34,8 @@ export interface TowerEntity extends EntityBase {
   level: number;
   readonly attack: Attack;
   targetId: EntityId | null;
+  /** Gold spent on building and upgrades; selling refunds a share of it. */
+  totalSpent: number;
 }
 
 /** Projectiles are pooled: the object is reused and gets a new id on each shot. */
@@ -42,7 +47,12 @@ export interface ProjectileEntity {
   readonly destination: Position;
   targetId: EntityId;
   damage: number;
+  damageType: DamageType;
   /** Pixels per second. */
   speed: number;
+  /** Pixels; 0 means single target. */
+  splashRadius: number;
+  poison: PoisonStats | null;
+  visual: ProjectileVisual;
   sourceTowerId: EntityId;
 }

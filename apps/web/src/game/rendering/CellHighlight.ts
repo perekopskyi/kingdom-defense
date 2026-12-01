@@ -4,13 +4,22 @@ import type { MapSystem } from '../systems/MapSystem';
 
 export type CellClickHandler = (cell: GridPoint) => void;
 
+/** What the cursor is about to build, if anything. */
+export interface BuildPreview {
+  /** Pixels. */
+  readonly range: number;
+  readonly canPlace: (cell: GridPoint) => boolean;
+}
+
 /**
- * Pointer input over the map: highlights the hovered cell (green when buildable)
- * and reports clicks in grid coordinates. Redraws only when the hovered cell changes.
+ * Pointer input over the map. In build mode it highlights the hovered cell (green or red)
+ * with the tower's range; otherwise it outlines cells that hold a tower.
+ * Redraws only when the hovered cell or the preview changes.
  */
 export class CellHighlight {
   private readonly graphics = new Graphics({ label: 'cell-highlight' });
   private hovered: GridPoint | null = null;
+  private preview: BuildPreview | null = null;
   onCellClick: CellClickHandler | null = null;
 
   constructor(
@@ -28,7 +37,12 @@ export class CellHighlight {
     inputLayer.on('pointertap', this.onTap);
   }
 
-  /** Re-evaluates buildability, e.g. after a tower was placed. */
+  setPreview(preview: BuildPreview | null): void {
+    this.preview = preview;
+    this.refresh();
+  }
+
+  /** Re-evaluates the highlight, e.g. after gold or towers changed. */
   refresh(): void {
     this.draw(this.hovered);
   }
@@ -54,13 +68,25 @@ export class CellHighlight {
 
   private draw(cell: GridPoint | null): void {
     this.hovered = cell;
-    this.graphics.clear();
+    const g = this.graphics.clear();
     if (!cell) return;
     const size = this.map.cellSize;
-    const color = this.map.isBuildable(cell) ? 0x7cff7c : 0xff6b6b;
-    this.graphics
-      .rect(cell.col * size + 2, cell.row * size + 2, size - 4, size - 4)
-      .fill({ color, alpha: 0.18 })
-      .stroke({ width: 2, color, alpha: 0.8 });
+    const x = cell.col * size;
+    const y = cell.row * size;
+
+    if (this.preview) {
+      const ok = this.preview.canPlace(cell);
+      const color = ok ? 0x7cff7c : 0xff6b6b;
+      g.rect(x + 2, y + 2, size - 4, size - 4)
+        .fill({ color, alpha: 0.18 })
+        .stroke({ width: 2, color, alpha: 0.8 });
+      if (ok) {
+        g.circle(x + size / 2, y + size / 2, this.preview.range)
+          .fill({ color: 0xffffff, alpha: 0.06 })
+          .stroke({ width: 2, color: 0xffffff, alpha: 0.35 });
+      }
+    } else if (this.map.isOccupied(cell)) {
+      g.rect(x + 2, y + 2, size - 4, size - 4).stroke({ width: 2, color: 0xffffff, alpha: 0.6 });
+    }
   }
 }

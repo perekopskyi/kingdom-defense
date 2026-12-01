@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { World } from '../core/World';
-import { CombatSystem, canAttack, selectTarget } from './CombatSystem';
+import { CombatSystem, canAttack, selectTarget, selectTargets } from './CombatSystem';
 import { ProjectileSystem } from './ProjectileSystem';
 import { makeEnemy, makeTower } from '../testing/fixtures';
 
@@ -73,5 +73,39 @@ describe('CombatSystem', () => {
     enemy.position.x = 20;
     combat.update(0.1);
     expect(world.projectiles).toHaveLength(2);
+  });
+});
+
+describe('selectTargets', () => {
+  it('returns up to N enemies in range, furthest along first', () => {
+    const tower = makeTower({ position: { x: 0, y: 0 } });
+    const enemies = [5, 40, 20, 30, 10].map((distance) => {
+      const enemy = makeEnemy({ position: { x: 10, y: 0 } });
+      enemy.movement.distance = distance;
+      return enemy;
+    });
+    const out = selectTargets(tower, enemies, 3, []);
+    expect(out.map((e) => e.movement.distance)).toEqual([40, 30, 20]);
+  });
+
+  it('returns fewer when fewer are in range', () => {
+    const tower = makeTower({ position: { x: 0, y: 0 } });
+    expect(selectTargets(tower, [makeEnemy({ position: { x: 1, y: 0 } })], 3, [])).toHaveLength(1);
+  });
+});
+
+describe('CombatSystem with multi-target towers', () => {
+  it('fires one projectile per target in a single attack', () => {
+    const world = new World();
+    const combat = new CombatSystem(world, new ProjectileSystem(world));
+    const tower = makeTower({ position: { x: 0, y: 0 } });
+    tower.attack.targets = 2;
+    world.addTower(tower);
+    for (let i = 0; i < 3; i++) world.addEnemy(makeEnemy({ position: { x: 10 + i, y: 0 } }));
+
+    combat.update(0.01);
+
+    expect(world.projectiles).toHaveLength(2);
+    expect(new Set(world.projectiles.map((p) => p.targetId)).size).toBe(2);
   });
 });

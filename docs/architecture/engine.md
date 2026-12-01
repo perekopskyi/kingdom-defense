@@ -19,13 +19,31 @@ ESLint enforces that simulation and data folders never import PixiJS, GSAP, Reac
 
 While the state is `PLAYING`, each 1/60 s step runs:
 
-1. `PrototypeSpawner` (replaced by `WaveSystem` in Phase 3) spawns enemies.
+1. `WaveSystem` spawns enemies from the wave timeline and detects a cleared wave.
 2. `EnemySystem` moves enemies along the path; enemies at the end damage the base.
 3. `CombatSystem` validates or picks targets and fires when the cooldown allows.
-4. `ProjectileSystem` moves projectiles and applies damage on impact.
-5. `HealthSystem` removes dead enemies and emits `enemyKilled`.
+4. `ProjectileSystem` moves projectiles and applies damage, splash and poison on impact.
+5. `StatusEffectSystem` ticks poison.
+6. `HealthSystem` removes dead enemies and emits `enemyKilled`.
 
-Removing the dead last means every system in a step sees the same set of enemies.
+Removing the dead last means every system in a step sees the same set of enemies. A wave counts as cleared on the step after its last enemy is removed.
+
+## Game flow
+
+`GameEngine` owns the rules that span systems:
+
+- `startGame()` resets the gameplay (world, occupied cells, waves, gold) and enters `PREPARING`. It works from `MENU`, `VICTORY` and `DEFEAT`.
+- `startWave()` starts the next wave and enters `PLAYING`. Systems only run in `PLAYING`.
+- After each step: base health at zero means `DEFEAT`; a cleared last wave means `VICTORY`; any other cleared wave means `WAVE_COMPLETED`, which returns to `PREPARING` after a short pause.
+- Building, upgrading and selling are allowed in `PREPARING`, `PLAYING` and `WAVE_COMPLETED`.
+
+## Economy
+
+`EconomySystem` is the only place gold changes. It earns from `enemyKilled` and `waveCompleted` events; `TowerSystem` spends through it for builds and upgrades and refunds `sellRefundRatio` of everything spent on a sold tower.
+
+## UI bridge
+
+`app/GameController.ts` turns UI intents (buttons, keys, canvas clicks) into engine commands and turns engine events into Zustand updates. React components select single fields from the store, so a gold change re-renders only the gold counter and the tower buttons.
 
 ## Entities and components
 
@@ -44,8 +62,11 @@ Enemies store only `distance` along a precomputed `Path`. Each step adds `speed 
 ## Combat
 
 - Targeting is "first": the enemy in range that has travelled furthest. It is a linear scan; a spatial grid can replace it if enemy counts grow.
-- Armor reduces damage by `armor / (100 + armor)`, so damage never reaches zero.
-- Damage is applied when a projectile lands, not when it is fired. A projectile whose target dies keeps flying to the last known position and disappears without dealing damage.
+- Physical damage is reduced by armor: `armor / (100 + armor)` is blocked, so damage never reaches zero. Magic (Mage) and poison ignore armor.
+- Damage is applied when a projectile lands, not when it is fired. A projectile whose target dies keeps flying to the last known position; single-target shots then vanish, splash shells still explode.
+- Splash (Cannon) hits every ground enemy in the radius. Multi-target (Mage) fires one projectile at each of the N enemies furthest along.
+- Poison refreshes rather than stacks: the stronger dose and the longer duration win.
+- Flying enemies can only be targeted by towers with `canTargetFlying` (Archer, Mage) and ignore splash.
 
 ## Memory
 
@@ -56,4 +77,4 @@ Enemies store only `distance` along a precomputed `Path`. Each step adds `speed 
 
 ## Events
 
-`World.events` is a typed `EventBus` with `enemySpawned`, `enemyKilled`, `enemyReachedBase`, `towerPlaced`, `projectileFired` and `projectileHit`. The UI bridge subscribes to the few events it needs and writes coarse values (game state, base health) into Zustand.
+`World.events` is a typed `EventBus`. Simulation events cover spawning, kills, the base, towers (placed, upgraded, sold), projectiles (fired, hit, exploded), gold, and waves (started, completed). Phase 4 effects (GSAP, particles, sound) will subscribe to the same events.

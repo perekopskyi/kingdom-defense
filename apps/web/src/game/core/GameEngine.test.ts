@@ -3,17 +3,31 @@ import { GameState } from '@kd/shared';
 import { GameEngine, type GameSystem, type Renderer } from './GameEngine';
 import { ManualScheduler } from '../testing/ManualScheduler';
 import { createTestGameplay } from '../testing/fixtures';
+import type { Gameplay } from './createGameplay';
 
-function setup() {
+function setup(gameplay: Gameplay = createTestGameplay()) {
   const scheduler = new ManualScheduler();
   const renderer: Renderer = { render: vi.fn(), destroy: vi.fn() };
   const system: GameSystem = { update: vi.fn() };
-  const gameplay = createTestGameplay();
   gameplay.systems.push(system);
-  const engine = new GameEngine({ scheduler, renderer, gameplay, stepMs: 10 });
+  const engine = new GameEngine({
+    scheduler,
+    renderer,
+    gameplay,
+    stepMs: 10,
+    waveCompletedPause: 0.5,
+  });
   engine.start();
   scheduler.tick(0);
-  return { scheduler, renderer, system, engine };
+  /** Advances simulated time in 50 ms frames. */
+  const run = (seconds: number) => {
+    for (let t = 0; t < seconds; t += 0.05) scheduler.tick(50);
+  };
+  return { scheduler, renderer, system, engine, gameplay, run };
+}
+
+function killAll(gameplay: Gameplay) {
+  for (const enemy of gameplay.world.enemies) enemy.health.current = 0;
 }
 
 describe('GameEngine', () => {
@@ -30,14 +44,6 @@ describe('GameEngine', () => {
     engine.startWave();
     scheduler.tick(30);
     expect(system.update).toHaveBeenCalledTimes(3);
-  });
-
-  it('drives the state machine through a game', () => {
-    const { engine } = setup();
-    engine.startGame();
-    expect(engine.state).toBe(GameState.Preparing);
-    engine.startWave();
-    expect(engine.state).toBe(GameState.Playing);
   });
 
   it('freezes simulated time while paused and resumes it', () => {
@@ -59,24 +65,84 @@ describe('GameEngine', () => {
     expect(engine.time).toBeGreaterThan(before);
   });
 
-  it('allows building only in PREPARING and PLAYING', () => {
+  it('goes PLAYING → WAVE_COMPLETED → PREPARING when a wave is cleared', () => {
+    const { engine, gameplay, run } = setup();
+    engine.startGame();
+    engine.startWave();
+    expect(gameplay.waves.currentWave).toBe(1);
+    run(1);
+    killAll(gameplay);
+    run(0.1);
+    expect(engine.state).toBe(GameState.WaveCompleted);
+    run(0.6);
+    expect(engine.state).toBe(GameState.Preparing);
+    engine.startWave();
+    expect(gameplay.waves.currentWave).toBe(2);
+  });
+
+  it('declares VICTORY after the last wave is cleared', () => {
+    const { engine, gameplay, run } = setup();
+    engine.startGame();
+    for (let wave = 0; wave < 2; wave++) {
+      engine.startWave();
+      run(1);
+      killAll(gameplay);
+      run(1);
+    }
+    expect(engine.state).toBe(GameState.Victory);
+  });
+
+  it('declares DEFEAT when the base falls', () => {
+    const { engine, gameplay, run } = setup(createTestGameplay({ economy: { baseHealth: 1 } }));
+    engine.startGame();
+    engine.startWave();
+    run(15);
+    expect(gameplay.world.baseHealth).toBe(0);
+    expect(engine.state).toBe(GameState.Defeat);
+  });
+
+  it('starts a fresh game after DEFEAT', () => {
+    const { engine, gameplay, run } = setup(createTestGameplay({ economy: { baseHealth: 1 } }));
+    engine.startGame();
+    engine.placeTower('archer', { col: 0, row: 0 });
+    engine.startWave();
+    run(15);
+    expect(engine.state).toBe(GameState.Defeat);
+
+    engine.startGame();
+
+    expect(engine.state).toBe(GameState.Preparing);
+    expect(gameplay.world.towers).toHaveLength(0);
+    expect(gameplay.world.enemies).toHaveLength(0);
+    expect(gameplay.world.baseHealth).toBe(1);
+    expect(gameplay.economy.gold).toBe(1000);
+    expect(gameplay.waves.currentWave).toBe(0);
+    expect(gameplay.map.isBuildable({ col: 0, row: 0 })).toBe(true);
+  });
+
+  it('allows building, upgrading and selling only in build states', () => {
     const { engine } = setup();
     const cell = { col: 2, row: 0 };
     expect(engine.placeTower('archer', cell)).toEqual({ ok: false, reason: 'not-allowed' });
     engine.startGame();
-    expect(engine.placeTower('archer', cell).ok).toBe(true);
+    const placed = engine.placeTower('archer', cell);
+    if (!placed.ok) throw new Error('placement failed');
     engine.startWave();
-    expect(engine.placeTower('archer', { col: 3, row: 0 }).ok).toBe(true);
+    expect(engine.upgradeTower(placed.tower.id).ok).toBe(true);
     engine.pause();
-    expect(engine.placeTower('archer', { col: 4, row: 0 })).toEqual({
-      ok: false,
-      reason: 'not-allowed',
-    });
+    expect(engine.sellTower(placed.tower.id)).toEqual({ ok: false, reason: 'not-allowed' });
+    engine.resume();
+    expect(engine.sellTower(placed.tower.id).ok).toBe(true);
   });
 
-  it('ignores togglePause in MENU', () => {
+  it('quits to the menu from pause and refuses invalid commands', () => {
     const { engine } = setup();
-    engine.togglePause();
+    expect(() => engine.startWave()).toThrow();
+    engine.startGame();
+    expect(() => engine.startGame()).toThrow();
+    engine.pause();
+    expect(() => engine.startWave()).toThrow();
+    engine.quitToMenu();
     expect(engine.state).toBe(GameState.Menu);
   });
 

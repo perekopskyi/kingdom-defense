@@ -27,8 +27,35 @@ export function selectTarget(
   return best;
 }
 
+/**
+ * Fills `out` with up to `count` attackable enemies, furthest along the path first.
+ * Uses insertion into a small array, so no allocation per call.
+ */
+export function selectTargets(
+  tower: TowerEntity,
+  enemies: readonly EnemyEntity[],
+  count: number,
+  out: EnemyEntity[],
+): EnemyEntity[] {
+  out.length = 0;
+  for (const enemy of enemies) {
+    if (!canAttack(tower, enemy)) continue;
+    let i = out.length;
+    if (i === count && enemy.movement.distance <= out[i - 1]!.movement.distance) continue;
+    if (i === count) i -= 1;
+    while (i > 0 && out[i - 1]!.movement.distance < enemy.movement.distance) {
+      out[i] = out[i - 1]!;
+      i -= 1;
+    }
+    out[i] = enemy;
+  }
+  return out;
+}
+
 /** Target selection and attack timing. Damage is dealt when projectiles land. */
 export class CombatSystem implements GameSystem {
+  private readonly scratch: EnemyEntity[] = [];
+
   constructor(
     private readonly world: World,
     private readonly projectiles: ProjectileSystem,
@@ -51,10 +78,16 @@ export class CombatSystem implements GameSystem {
         attack.cooldown = Math.max(attack.cooldown, 0);
         continue;
       }
-      if (attack.cooldown <= 0) {
+      if (attack.cooldown > 0) continue;
+
+      if (attack.targets > 1) {
+        for (const enemy of selectTargets(tower, world.enemies, attack.targets, this.scratch)) {
+          this.projectiles.fire(tower, enemy);
+        }
+      } else {
         this.projectiles.fire(tower, target);
-        attack.cooldown += 1 / attack.attacksPerSecond;
       }
+      attack.cooldown += 1 / attack.attacksPerSecond;
     }
   }
 }

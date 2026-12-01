@@ -1,20 +1,37 @@
 import { create } from 'zustand';
-import { GameState } from '@kd/shared';
-import { DEFAULT_BASE_HEALTH } from '../game/core/World';
+import { GameState, TOTAL_WAVES } from '@kd/shared';
+import type { TowerType } from '../game/config/towers';
+import type { TowerInfo } from '../game/systems/TowerSystem';
+import { ECONOMY } from '../game/config/economy';
 
-/** UI-facing snapshot of the game. Per-entity state never goes here. */
-interface GameUiState {
+/**
+ * UI-facing snapshot of the game, written by GameController from engine events.
+ * Coarse values only: per-entity state (enemies, projectiles) never goes here.
+ */
+export interface GameUiState {
   gameState: GameState;
+  gold: number;
   baseHealth: number;
   maxBaseHealth: number;
-  setGameState: (state: GameState) => void;
-  setBaseHealth: (health: number, max: number) => void;
+  wave: number;
+  totalWaves: number;
+  bossWave: boolean;
+  lastWaveBonus: number;
+  buildType: TowerType | null;
+  selectedTower: TowerInfo | null;
 }
 
-export const useGameStore = create<GameUiState>()((set) => ({
+export const initialGameUiState: GameUiState = {
   gameState: GameState.Menu,
-  baseHealth: DEFAULT_BASE_HEALTH,
-  maxBaseHealth: DEFAULT_BASE_HEALTH,
-  setGameState: (gameState) => set({ gameState }),
-  setBaseHealth: (baseHealth, maxBaseHealth) => set({ baseHealth, maxBaseHealth }),
-}));
+  gold: ECONOMY.startingGold,
+  baseHealth: ECONOMY.baseHealth,
+  maxBaseHealth: ECONOMY.baseHealth,
+  wave: 0,
+  totalWaves: TOTAL_WAVES,
+  bossWave: false,
+  lastWaveBonus: 0,
+  buildType: null,
+  selectedTower: null,
+};
+
+export const useGameStore = create<GameUiState>()(() => initialGameUiState);

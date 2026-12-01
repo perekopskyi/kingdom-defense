@@ -1,6 +1,9 @@
-import { Application } from 'pixi.js';
+import { Application, Graphics } from 'pixi.js';
+import type { GridPoint } from '@kd/shared';
 import type { Renderer } from '../core/GameEngine';
 import type { Gameplay } from '../core/createGameplay';
+import { TOWERS, type TowerType } from '../config/towers';
+import type { EntityId } from '../entities/Entity';
 import { SceneManager } from './SceneManager';
 import { drawMap } from './MapRenderer';
 import { TextureManager } from './TextureManager';
@@ -15,6 +18,9 @@ export class PixiRenderer implements Renderer {
   private readonly resizeObserver: ResizeObserver;
   private readonly entities: EntityRenderer;
   private readonly highlight: CellHighlight;
+  private readonly selectionRing = new Graphics({ label: 'selection' });
+  private selectedTowerId: EntityId | null = null;
+  private drawnSelection = '';
   private destroyed = false;
 
   private constructor(
@@ -31,6 +37,7 @@ export class PixiRenderer implements Renderer {
       scene.layer('map'),
       scene.layer('overlay'),
     );
+    scene.layer('overlay').addChild(this.selectionRing);
     this.resizeObserver = new ResizeObserver(() => this.resize());
     this.resizeObserver.observe(host);
     this.resize();
@@ -60,9 +67,32 @@ export class PixiRenderer implements Renderer {
     this.highlight.onCellClick = handler;
   }
 
+  /** Shows placement validity and range for `type` under the cursor; null leaves build mode. */
+  setBuildPreview(type: TowerType | null): void {
+    if (!type) {
+      this.highlight.setPreview(null);
+      return;
+    }
+    const { towers, map } = this.gameplay;
+    this.highlight.setPreview({
+      range: TOWERS[type].levels[0].range * map.cellSize,
+      canPlace: (cell: GridPoint) => towers.canPlace(type, cell).ok,
+    });
+  }
+
+  /** Re-checks the hover highlight, e.g. after gold changed. */
+  refreshHighlight(): void {
+    this.highlight.refresh();
+  }
+
+  setSelectedTower(id: EntityId | null): void {
+    this.selectedTowerId = id;
+  }
+
   render(_alpha: number): void {
     if (this.destroyed) return;
     this.entities.sync();
+    this.drawSelection();
     this.app.render();
   }
 
@@ -72,6 +102,22 @@ export class PixiRenderer implements Renderer {
     this.resizeObserver.disconnect();
     this.app.destroy({ removeView: true }, { children: true });
     this.textures.destroy();
+  }
+
+  /** Redraws the range ring only when the selection or its range changes. */
+  private drawSelection(): void {
+    const tower =
+      this.selectedTowerId === null
+        ? undefined
+        : this.gameplay.world.getTower(this.selectedTowerId);
+    const key = tower ? `${tower.id}:${tower.attack.range}` : '';
+    if (key === this.drawnSelection) return;
+    this.drawnSelection = key;
+    const g = this.selectionRing.clear();
+    if (!tower) return;
+    g.circle(tower.position.x, tower.position.y, tower.attack.range)
+      .fill({ color: 0xffd76a, alpha: 0.08 })
+      .stroke({ width: 2, color: 0xffd76a, alpha: 0.7 });
   }
 
   private resize(): void {

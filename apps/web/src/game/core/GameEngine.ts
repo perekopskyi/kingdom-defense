@@ -1,15 +1,31 @@
 import { GameState, type GridPoint } from '@kd/shared';
 import type { TowerType } from '../config/towers';
-import type { PlacementResult } from '../systems/TowerSystem';
+import { ECONOMY } from '../config/economy';
+import type { EntityId } from '../entities/Entity';
+import type { PlacementResult, SellResult, UpgradeResult } from '../systems/TowerSystem';
 import type { Gameplay } from './createGameplay';
 import { GameLoop, type FrameScheduler } from './GameLoop';
 import { GameStateMachine, type StateChangeListener } from './GameStateMachine';
 
 export type { GameSystem } from './GameSystem';
 
-export type PlaceTowerResult = PlacementResult | { ok: false; reason: 'not-allowed' };
+type NotAllowed = { ok: false; reason: 'not-allowed' };
+export type PlaceTowerResult = PlacementResult | NotAllowed;
+export type UpgradeTowerResult = UpgradeResult | NotAllowed;
+export type SellTowerResult = SellResult | NotAllowed;
 
-const BUILD_STATES: ReadonlySet<GameState> = new Set([GameState.Preparing, GameState.Playing]);
+/** States in which the player may build, upgrade and sell. */
+const BUILD_STATES: ReadonlySet<GameState> = new Set([
+  GameState.Preparing,
+  GameState.Playing,
+  GameState.WaveCompleted,
+]);
+
+const NEW_GAME_STATES: ReadonlySet<GameState> = new Set([
+  GameState.Menu,
+  GameState.Victory,
+  GameState.Defeat,
+]);
 
 /** Read-only view of the world. Implemented by the PixiJS layer, or a no-op in tests. */
 export interface Renderer {
@@ -23,14 +39,21 @@ export interface GameEngineDeps {
   gameplay: Gameplay;
   stateMachine?: GameStateMachine;
   stepMs?: number;
+  /** Seconds spent in WAVE_COMPLETED before returning to PREPARING. */
+  waveCompletedPause?: number;
 }
 
-/** Coordinates the loop, the state machine, the systems and the renderer. */
+/**
+ * Coordinates the loop, the state machine, the systems and the renderer,
+ * and enforces the game rules that span systems: wave flow, victory and defeat.
+ */
 export class GameEngine {
   private readonly loop: GameLoop;
   private readonly renderer: Renderer;
   readonly gameplay: Gameplay;
   readonly stateMachine: GameStateMachine;
+  private readonly waveCompletedPause: number;
+  private waveCompletedTimer = 0;
   private elapsedSeconds = 0;
   private unsubscribe: (() => void) | null;
 
@@ -38,6 +61,7 @@ export class GameEngine {
     this.renderer = deps.renderer;
     this.gameplay = deps.gameplay;
     this.stateMachine = deps.stateMachine ?? new GameStateMachine();
+    this.waveCompletedPause = deps.waveCompletedPause ?? ECONOMY.waveCompletedPause;
     this.loop = new GameLoop({
       scheduler: deps.scheduler,
       update: this.update,
@@ -53,7 +77,7 @@ export class GameEngine {
     return this.stateMachine.state;
   }
 
-  /** Simulated wave time in seconds; advances only while PLAYING. */
+  /** Simulated play time in seconds; advances only while PLAYING. */
   get time(): number {
     return this.elapsedSeconds;
   }
@@ -62,26 +86,47 @@ export class GameEngine {
     return this.loop.isRunning;
   }
 
+  get canBuild(): boolean {
+    return BUILD_STATES.has(this.state);
+  }
+
   /** Starts rendering. Call once after construction. */
   start(): void {
     this.loop.start();
   }
 
-  /** MENU → PREPARING: a new game begins, the player can build. */
+  /** MENU, VICTORY or DEFEAT → PREPARING with a fresh world. */
   startGame(): void {
+    if (!NEW_GAME_STATES.has(this.state)) {
+      throw new Error(`Cannot start a new game from ${this.state}`);
+    }
+    this.gameplay.reset();
     this.elapsedSeconds = 0;
     this.stateMachine.transition(GameState.Preparing);
   }
 
-  /** PREPARING → PLAYING: the next wave starts. */
+  /** PREPARING → PLAYING: the next wave starts spawning. */
   startWave(): void {
+    if (!this.stateMachine.canTransition(GameState.Playing) || this.state === GameState.Paused) {
+      throw new Error(`Cannot start a wave from ${this.state}`);
+    }
+    this.gameplay.waves.startNextWave();
     this.stateMachine.transition(GameState.Playing);
   }
 
-  /** Builds a tower while the player is allowed to (PREPARING or PLAYING). */
   placeTower(type: TowerType, cell: GridPoint): PlaceTowerResult {
-    if (!BUILD_STATES.has(this.state)) return { ok: false, reason: 'not-allowed' };
+    if (!this.canBuild) return { ok: false, reason: 'not-allowed' };
     return this.gameplay.towers.place(type, cell);
+  }
+
+  upgradeTower(id: EntityId): UpgradeTowerResult {
+    if (!this.canBuild) return { ok: false, reason: 'not-allowed' };
+    return this.gameplay.towers.upgrade(id);
+  }
+
+  sellTower(id: EntityId): SellTowerResult {
+    if (!this.canBuild) return { ok: false, reason: 'not-allowed' };
+    return this.gameplay.towers.sell(id);
   }
 
   pause(): void {
@@ -97,6 +142,11 @@ export class GameEngine {
     else if (this.stateMachine.canPause) this.pause();
   }
 
+  /** Abandons the current game (from PAUSED or an end screen). */
+  quitToMenu(): void {
+    this.stateMachine.transition(GameState.Menu);
+  }
+
   onStateChange(listener: StateChangeListener): () => void {
     return this.stateMachine.subscribe(listener);
   }
@@ -108,9 +158,33 @@ export class GameEngine {
     this.renderer.destroy();
   }
 
-  private readonly update = (dtSeconds: number): void => {
-    if (this.state !== GameState.Playing) return;
-    this.elapsedSeconds += dtSeconds;
-    for (const system of this.gameplay.systems) system.update(dtSeconds);
+  private readonly update = (dt: number): void => {
+    switch (this.state) {
+      case GameState.Playing:
+        this.elapsedSeconds += dt;
+        for (const system of this.gameplay.systems) system.update(dt);
+        this.checkOutcome();
+        break;
+      case GameState.WaveCompleted:
+        this.waveCompletedTimer -= dt;
+        if (this.waveCompletedTimer <= 0) this.stateMachine.transition(GameState.Preparing);
+        break;
+      default:
+        break;
+    }
   };
+
+  private checkOutcome(): void {
+    const { world, waves } = this.gameplay;
+    if (world.baseHealth <= 0) {
+      this.stateMachine.transition(GameState.Defeat);
+    } else if (waves.phase === 'cleared') {
+      if (waves.hasNextWave) {
+        this.waveCompletedTimer = this.waveCompletedPause;
+        this.stateMachine.transition(GameState.WaveCompleted);
+      } else {
+        this.stateMachine.transition(GameState.Victory);
+      }
+    }
+  }
 }

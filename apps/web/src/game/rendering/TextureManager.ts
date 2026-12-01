@@ -1,6 +1,11 @@
 import { Graphics, type Renderer, type Texture } from 'pixi.js';
+import type { EnemyType } from '../config/enemies';
+import type { ProjectileVisual, TowerType } from '../config/towers';
 
-export type TextureKey = 'enemy:basic' | 'tower:archer' | 'projectile:arrow' | 'pixel';
+export type TextureKey =
+  `enemy:${EnemyType}` | `tower:${TowerType}` | `projectile:${ProjectileVisual}` | 'pixel' | 'pip';
+
+const OUTLINE = { width: 3, color: 0x1e140c } as const;
 
 /**
  * Generates every texture once from vector shapes and hands out shared references.
@@ -12,30 +17,92 @@ export class TextureManager {
   constructor(private readonly renderer: Renderer) {
     this.bake('pixel', new Graphics().rect(0, 0, 4, 4).fill(0xffffff));
     this.bake(
-      'enemy:basic',
+      'pip',
+      new Graphics().circle(0, 0, 3).fill(0xffd76a).stroke({ width: 1, color: 0x3d2a18 }),
+    );
+
+    this.bake('enemy:basic', creature(18, 0x8a2b2b));
+    this.bake('enemy:fast', creature(13, 0xd07a2a));
+    this.bake(
+      'enemy:tank',
       new Graphics()
-        .circle(0, 0, 18)
-        .fill(0x8a2b2b)
-        .stroke({ width: 3, color: 0x3a0f0f })
-        .circle(-6, -4, 3)
-        .fill(0xffe0a0)
-        .circle(6, -4, 3)
-        .fill(0xffe0a0),
+        .roundRect(-22, -22, 44, 44, 10)
+        .fill(0x5b5f66)
+        .stroke(OUTLINE)
+        .rect(-14, -6, 28, 6)
+        .fill(0x2c2f33)
+        .circle(-7, -10, 3)
+        .fill(0xff5b5b)
+        .circle(7, -10, 3)
+        .fill(0xff5b5b),
     );
     this.bake(
-      'tower:archer',
+      'enemy:flying',
       new Graphics()
-        .roundRect(-24, -24, 48, 48, 8)
-        .fill(0x7a5a3a)
-        .stroke({ width: 3, color: 0x3d2a18 })
-        .circle(0, 0, 12)
-        .fill(0xc9a46a)
-        .rect(-2, -22, 4, 14)
-        .fill(0x3d2a18),
+        .ellipse(0, 18, 14, 5)
+        .fill({ color: 0x000000, alpha: 0.25 })
+        .poly([-26, -4, -8, -12, -8, 4])
+        .fill(0x5a3d8a)
+        .poly([26, -4, 8, -12, 8, 4])
+        .fill(0x5a3d8a)
+        .circle(0, -4, 11)
+        .fill(0x7c55c0)
+        .stroke(OUTLINE)
+        .circle(-4, -6, 2)
+        .fill(0xfff2a8)
+        .circle(4, -6, 2)
+        .fill(0xfff2a8),
     );
+    this.bake(
+      'enemy:boss',
+      new Graphics()
+        .circle(0, 0, 32)
+        .fill(0x4a1010)
+        .stroke({ width: 4, color: 0x1a0505 })
+        .poly([-22, -22, -14, -40, -6, -26, 0, -42, 6, -26, 14, -40, 22, -22])
+        .fill(0xe0b44c)
+        .circle(-11, -4, 5)
+        .fill(0xffcf4a)
+        .circle(11, -4, 5)
+        .fill(0xffcf4a),
+    );
+
+    this.bake(
+      'tower:archer',
+      tower(0x7a5a3a, (g) => g.rect(-2, -20, 4, 16).fill(0x3d2a18)),
+    );
+    this.bake(
+      'tower:cannon',
+      tower(0x55595f, (g) => g.circle(0, 0, 9).fill(0x1f2124).rect(-4, -22, 8, 14).fill(0x1f2124)),
+    );
+    this.bake(
+      'tower:mage',
+      tower(0x3d4f8a, (g) => g.poly([0, -16, 10, 8, -10, 8]).fill(0x9fc2ff)),
+    );
+    this.bake(
+      'tower:poison',
+      tower(0x3f6b2f, (g) => g.circle(0, 2, 9).fill(0x9dff5a).circle(0, -10, 4).fill(0x9dff5a)),
+    );
+
     this.bake(
       'projectile:arrow',
       new Graphics().rect(-8, -1.5, 16, 3).fill(0xf5e6c8).poly([8, -4, 14, 0, 8, 4]).fill(0xd0d0d0),
+    );
+    this.bake(
+      'projectile:cannonball',
+      new Graphics().circle(0, 0, 6).fill(0x1f2124).stroke({ width: 2, color: 0x6b6f75 }),
+    );
+    this.bake(
+      'projectile:bolt',
+      new Graphics()
+        .circle(0, 0, 7)
+        .fill({ color: 0x9fc2ff, alpha: 0.5 })
+        .circle(0, 0, 4)
+        .fill(0xffffff),
+    );
+    this.bake(
+      'projectile:venom',
+      new Graphics().circle(0, 0, 5).fill(0x9dff5a).stroke({ width: 1.5, color: 0x2c5a1a }),
     );
   }
 
@@ -54,4 +121,26 @@ export class TextureManager {
     this.textures.set(key, this.renderer.generateTexture({ target: graphics, antialias: true }));
     graphics.destroy();
   }
+}
+
+function creature(radius: number, color: number): Graphics {
+  const eye = radius / 5;
+  return new Graphics()
+    .circle(0, 0, radius)
+    .fill(color)
+    .stroke(OUTLINE)
+    .circle(-radius / 3, -radius / 4, eye)
+    .fill(0xffe0a0)
+    .circle(radius / 3, -radius / 4, eye)
+    .fill(0xffe0a0);
+}
+
+function tower(color: number, decorate: (g: Graphics) => Graphics): Graphics {
+  const g = new Graphics()
+    .roundRect(-24, -24, 48, 48, 8)
+    .fill(color)
+    .stroke(OUTLINE)
+    .circle(0, 0, 14)
+    .fill({ color: 0xffffff, alpha: 0.15 });
+  return decorate(g);
 }

@@ -6,9 +6,13 @@ describe('calculateDamage', () => {
     expect(calculateDamage(30, 0)).toBe(30);
   });
 
-  it('halves damage at 100 armor and never reaches zero', () => {
+  it('halves physical damage at 100 armor and never reaches zero', () => {
     expect(calculateDamage(30, 100)).toBe(15);
     expect(calculateDamage(30, 10_000)).toBeGreaterThan(0);
+  });
+
+  it('lets magic ignore armor', () => {
+    expect(calculateDamage(30, 100, 'magic')).toBe(30);
   });
 
   it('treats negative armor as zero and non-positive damage as none', () => {

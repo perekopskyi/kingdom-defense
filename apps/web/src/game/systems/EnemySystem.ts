@@ -13,21 +13,26 @@ export class EnemySystem implements GameSystem {
     private readonly cellSize: number,
   ) {}
 
-  spawn(type: EnemyType): EnemyEntity {
+  /** `healthMultiplier` scales max health for wave difficulty. */
+  spawn(type: EnemyType, healthMultiplier = 1): EnemyEntity {
     const config = this.configs[type];
+    const maxHealth = Math.round(config.maxHealth * healthMultiplier);
     const enemy: EnemyEntity = {
       id: this.world.nextId(),
       kind: 'enemy',
       type,
       position: { x: this.path.start.x, y: this.path.start.y },
-      health: { current: config.maxHealth, max: config.maxHealth, armor: config.armor },
+      health: { current: maxHealth, max: maxHealth, armor: config.armor },
       movement: { speed: config.speed * this.cellSize, distance: 0, pathIndex: 0 },
       reward: config.reward,
       baseDamage: config.baseDamage,
       flying: config.flying,
+      boss: config.boss,
+      poison: { damagePerSecond: 0, remaining: 0 },
     };
     this.world.addEnemy(enemy);
     this.world.events.emit('enemySpawned', { enemy });
+    if (enemy.boss) this.world.events.emit('bossSpawned', { enemy });
     return enemy;
   }
 

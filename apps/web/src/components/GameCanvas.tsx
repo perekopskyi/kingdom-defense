@@ -3,14 +3,14 @@ import { GameEngine } from '../game/core/GameEngine';
 import { browserFrameScheduler } from '../game/core/GameLoop';
 import { createGameplay } from '../game/core/createGameplay';
 import { PixiRenderer } from '../game/rendering/PixiRenderer';
-import { useGameStore } from '../stores/gameStore';
+import { GameController } from '../app/GameController';
 
 interface Props {
-  engineRef: RefObject<GameEngine | null>;
+  controllerRef: RefObject<GameController | null>;
 }
 
 /** Hosts the PixiJS canvas and owns the engine lifecycle. */
-export function GameCanvas({ engineRef }: Props) {
+export function GameCanvas({ controllerRef }: Props) {
   const hostRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -18,7 +18,7 @@ export function GameCanvas({ engineRef }: Props) {
     if (!host) return;
     let cancelled = false;
     let engine: GameEngine | null = null;
-    const cleanups: (() => void)[] = [];
+    let controller: GameController | null = null;
     const gameplay = createGameplay();
 
     void PixiRenderer.create(host, gameplay).then((renderer) => {
@@ -26,33 +26,19 @@ export function GameCanvas({ engineRef }: Props) {
         renderer.destroy();
         return;
       }
-      const game = new GameEngine({ scheduler: browserFrameScheduler, renderer, gameplay });
-      engine = game;
-      renderer.onCellClick = (cell) => game.placeTower('archer', cell);
-
-      // Bridge: only coarse, infrequent values go to the UI store.
-      const store = useGameStore.getState();
-      const { world } = gameplay;
-      store.setGameState(game.state);
-      store.setBaseHealth(world.baseHealth, world.maxBaseHealth);
-      cleanups.push(
-        game.onStateChange((next) => store.setGameState(next)),
-        world.events.on('enemyReachedBase', ({ baseHealth }) =>
-          store.setBaseHealth(baseHealth, world.maxBaseHealth),
-        ),
-      );
-
-      game.start();
-      engineRef.current = game;
+      engine = new GameEngine({ scheduler: browserFrameScheduler, renderer, gameplay });
+      controller = new GameController(engine, renderer);
+      engine.start();
+      controllerRef.current = controller;
     });
 
     return () => {
       cancelled = true;
-      for (const cleanup of cleanups) cleanup();
+      controller?.destroy();
       engine?.destroy();
-      engineRef.current = null;
+      controllerRef.current = null;
     };
-  }, [engineRef]);
+  }, [controllerRef]);
 
   return <div ref={hostRef} className="game-canvas" data-testid="game-canvas" />;
 }

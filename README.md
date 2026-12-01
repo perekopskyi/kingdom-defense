@@ -19,13 +19,22 @@ Browser 2D tower defense game: TypeScript, PixiJS, GSAP, React and Zustand on th
 | `pnpm format`    | Format with Prettier                      |
 | `pnpm build`     | Production build                          |
 
-Controls: click a free grass cell to build a tower; `Space` or `Esc` pauses and resumes.
+## Controls
+
+| Input                    | Action                                    |
+| ------------------------ | ----------------------------------------- |
+| `1`–`4` or tower buttons | Choose Archer, Cannon, Mage or Poison     |
+| Click a grass cell       | Build the chosen tower                    |
+| Click a tower            | Select it to upgrade (`U`) or sell (`S`)  |
+| `Enter` / `Space`        | Start the next wave (pause during a wave) |
+| `P`                      | Pause or resume                           |
+| `Esc`                    | Clear the selection, or pause             |
 
 ## Layout
 
 ```text
 apps/web/src/
-  app/            React root
+  app/            React root and GameController (engine ↔ UI bridge)
   components/     React UI (menus, HUD)
   stores/         Zustand UI state
   game/
@@ -35,7 +44,7 @@ apps/web/src/
     systems/      Map, Enemy, Tower, Combat, Projectile, Health systems
     config/       Map, towers, enemies, waves as data
     rendering/    PixiJS implementation of the Renderer port
-    testing/      Test helpers (manual frame scheduler)
+    testing/      Test helpers (manual frame scheduler, fixtures)
 packages/shared/  Types and constants shared by client and server
 docs/             Architecture and game design notes
 ```
@@ -44,4 +53,4 @@ ESLint forbids imports of PixiJS, GSAP, React, Zustand and the rendering layer i
 
 ## Status
 
-Phases 1 (project setup) and 2 (core engine) are done: you can build Archer Towers that shoot the enemies walking the path. See [engine architecture](docs/architecture/engine.md). See [the implementation plan](docs/architecture/implementation-plan.md) for the next phases.
+Phases 1–3 are done: a complete level with four tower types, five enemy types, ten waves, gold, upgrades, selling, victory and defeat. Tower, enemy and wave numbers are in [the game design notes](docs/game-design/balance.md). See [engine architecture](docs/architecture/engine.md). See [the implementation plan](docs/architecture/implementation-plan.md) for the next phases.

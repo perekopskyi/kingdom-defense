@@ -88,6 +88,10 @@ export class MapSystem {
     this.occupied.delete(this.key(cell));
   }
 
+  clearOccupied(): void {
+    this.occupied.clear();
+  }
+
   cellCenter(cell: GridPoint): Position {
     const size = this.config.cellSize;
     return { x: (cell.col + 0.5) * size, y: (cell.row + 0.5) * size };

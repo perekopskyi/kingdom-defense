@@ -64,3 +64,47 @@ describe('ProjectileSystem', () => {
     expect(world.projectiles).toHaveLength(0);
   });
 });
+
+describe('ProjectileSystem splash and poison', () => {
+  it('splash damages every ground enemy in the radius but not flying ones', () => {
+    const { world, system, tower, enemy } = setup();
+    tower.attack.splashRadius = 30;
+    const nearby = makeEnemy({ position: { x: 120, y: 0 } });
+    const far = makeEnemy({ position: { x: 200, y: 0 } });
+    const flyer = makeEnemy({ position: { x: 100, y: 5 }, flying: true });
+    for (const e of [nearby, far, flyer]) world.addEnemy(e);
+    const onExploded = vi.fn();
+    world.events.on('projectileExploded', onExploded);
+
+    system.fire(tower, enemy);
+    system.update(2);
+
+    expect(enemy.health.current).toBe(90);
+    expect(nearby.health.current).toBe(90);
+    expect(far.health.current).toBe(100);
+    expect(flyer.health.current).toBe(100);
+    expect(onExploded).toHaveBeenCalledWith({ x: 100, y: 0, radius: 30 });
+  });
+
+  it('splash still explodes where the target was if it died mid-flight', () => {
+    const { world, system, tower, enemy } = setup();
+    tower.attack.splashRadius = 30;
+    const neighbour = makeEnemy({ position: { x: 110, y: 0 } });
+    world.addEnemy(neighbour);
+    system.fire(tower, enemy);
+    enemy.health.current = 0;
+    system.update(2);
+    expect(neighbour.health.current).toBe(90);
+  });
+
+  it('applies poison and uses the tower damage type', () => {
+    const { system, tower, enemy } = setup();
+    enemy.health.armor = 100;
+    tower.attack.damageType = 'magic';
+    tower.attack.poison = { damagePerSecond: 5, duration: 3 };
+    system.fire(tower, enemy);
+    system.update(2);
+    expect(enemy.health.current).toBe(90);
+    expect(enemy.poison).toEqual({ damagePerSecond: 5, remaining: 3 });
+  });
+});
