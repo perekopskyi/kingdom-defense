@@ -12,7 +12,7 @@ export function WaveIndicator() {
       Wave {wave}/{total}
       {boss && wave > 0 && (
         <span className="boss-tag">
-          <PixelIcon rows={ICONS.skull} scale={1.5} />
+          <PixelIcon rows={ICONS.skull} scale={2} />
           Boss
         </span>
       )}

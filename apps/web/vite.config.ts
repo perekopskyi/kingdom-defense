@@ -10,6 +10,9 @@ export default defineConfig({
     proxy: { '/api': 'http://localhost:3000' },
   },
   build: {
+    // Small font subsets would be inlined as data: URIs, which the production CSP
+    // (font-src falls back to 'self') blocks. Always ship fonts as files.
+    assetsInlineLimit: (file) => (/\.(woff2?|ttf|otf)$/.test(file) ? false : undefined),
     rolldownOptions: {
       output: {
         // Vendor libraries change far less often than game code; separate chunks keep

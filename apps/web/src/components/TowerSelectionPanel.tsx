@@ -35,7 +35,7 @@ export function TowerSelectionPanel({ onSelect }: Props) {
             <PixelIcon className="tower-card-art" rows={THUMBNAILS[type]} />
             <span className="tower-card-name">{config.name.replace(' Tower', '')}</span>
             <span className="tower-card-cost">
-              <PixelIcon rows={ICONS.coin} scale={1.5} /> {cost}
+              <PixelIcon rows={ICONS.coin} scale={2} /> {cost}
             </span>
           </button>
         );

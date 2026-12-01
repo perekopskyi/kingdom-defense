@@ -1,6 +1,8 @@
 :root {
   color-scheme: dark;
   font-family: 'Pixelify Sans', system-ui, sans-serif;
+  /* The pixel font's "fi" ligature reads as an "A". */
+  font-variant-ligatures: none;
   --bg: #1d2b1a;
   /* Pixel frames: dark outline with notched corners, light top edge, dark bottom edge. */
   --px: 4px;
@@ -8,20 +10,29 @@
   --panel: #3b2a1c;
   --panel-light: #5a4030;
   --panel-dark: #2a1c12;
-  --frame:
-    0 calc(-1 * var(--px)) 0 0 var(--outline), 0 var(--px) 0 0 var(--outline),
-    calc(-1 * var(--px)) 0 0 0 var(--outline), var(--px) 0 0 0 var(--outline),
-    inset 0 var(--px) 0 0 var(--panel-light), inset 0 calc(-1 * var(--px)) 0 0 var(--panel-dark);
   --accent: #e0b44c;
   --text: #f3eedf;
   --muted: #b9b29d;
-  --danger: #d35a4a;
+  --danger: #b0402f;
   --gold: #ffd76a;
   --health: #ff8a8a;
 }
 
 * {
   box-sizing: border-box;
+}
+
+/*
+ * A custom property holding var() is resolved where it is declared, so the frame is declared
+ * again on every element that recolours it; otherwise buttons would inherit the panel's bevels.
+ */
+:root,
+button,
+.boss-banner {
+  --frame:
+    0 calc(-1 * var(--px)) 0 0 var(--outline), 0 var(--px) 0 0 var(--outline),
+    calc(-1 * var(--px)) 0 0 0 var(--outline), var(--px) 0 0 0 var(--outline),
+    inset 0 var(--px) 0 0 var(--panel-light), inset 0 calc(-1 * var(--px)) 0 0 var(--panel-dark);
 }
 
 html,
@@ -168,7 +179,7 @@ body,
   background: var(--danger);
   box-shadow: 0 0 0 2px var(--outline);
   color: #fff;
-  font-size: 13px;
+  font-size: 14px;
   text-transform: uppercase;
 }
 
@@ -221,7 +232,7 @@ body,
   height: 22px;
   background: var(--panel-dark);
   box-shadow: 0 0 0 2px var(--outline);
-  font-size: 13px;
+  font-size: 14px;
 }
 
 .tower-card-name {
@@ -321,7 +332,6 @@ button {
   --panel: #4a5a3a;
   --panel-light: #6b7f52;
   --panel-dark: #2f3b25;
-  margin: var(--px);
   padding: 8px 16px;
   border: 0;
   border-radius: 0;
@@ -331,6 +341,11 @@ button {
   font: inherit;
   font-weight: 700;
   cursor: pointer;
+}
+
+/* Room for the frame, which is drawn outside the box. */
+button:not(.icon, .link) {
+  margin: var(--px);
 }
 
 button:hover:not(:disabled) {
@@ -372,7 +387,6 @@ button.danger {
 }
 
 button.icon {
-  margin: 0;
   padding: 0 8px;
   background: transparent;
   box-shadow: none;
@@ -419,10 +433,10 @@ button > .pixel-icon {
   z-index: 6;
   width: fit-content;
   margin: 0 auto;
-  padding: 12px 28px;
   --panel: #4a0e0e;
   --panel-light: #a8443a;
   --panel-dark: #280606;
+  padding: 12px 28px;
   background: var(--panel);
   box-shadow: var(--frame);
   color: #ffcf4a;
@@ -474,7 +488,7 @@ button > .pixel-icon {
       'art name name'
       'art key cost';
     gap: 2px 4px;
-    font-size: 13px;
+    font-size: 14px;
   }
 
   /* The SVG keeps its pixel grid at any size through its viewBox. */
@@ -486,7 +500,7 @@ button > .pixel-icon {
   .tower-card-key {
     width: 18px;
     height: 18px;
-    font-size: 11px;
+    font-size: 14px;
   }
 
   .side-panel {
@@ -502,7 +516,7 @@ button > .pixel-icon {
     grid-template-columns: repeat(3, auto auto);
     gap: 2px 10px;
     margin-bottom: 10px;
-    font-size: 13px;
+    font-size: 14px;
   }
 
   .side-panel-actions {
@@ -531,7 +545,6 @@ button > .pixel-icon {
 }
 
 button.link {
-  margin: 0;
   padding: 0;
   background: none;
   box-shadow: none;

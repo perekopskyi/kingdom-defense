@@ -169,7 +169,7 @@ export class EffectsRenderer {
         }
       }),
       events.on('projectileExploded', ({ x, y, radius }) => {
-        // The drawn blast spans the splash radius (explosion art is 16 art pixels wide).
+        // The drawn blast spans the splash diameter (explosion art is 16 art pixels wide).
         const scale = Math.max(1, Math.round((radius * 2) / (16 * PIXEL_SCALE)));
         this.playFrames({ x, y }, 'explosion', 1, EXPLOSION_FRAME_SECONDS, { scale });
         this.particles.burst(x, y, EXPLOSION);
