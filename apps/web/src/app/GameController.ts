@@ -7,6 +7,8 @@ import type { SoundManager } from '../game/audio/SoundManager';
 import { useGameStore, type GameUiState } from '../stores/gameStore';
 import { useSettingsStore } from '../stores/settingsStore';
 
+export const PLAYER_SPEEDS: readonly number[] = [1, 2, 3];
+
 /**
  * Glue between the engine and React: turns UI intents into engine commands,
  * and engine events into coarse store updates. Holds no game state of its own
@@ -31,6 +33,7 @@ export class GameController {
       maxBaseHealth: world.maxBaseHealth,
       wave: waves.currentWave,
       totalWaves: waves.totalWaves,
+      speed: engine.speed,
     });
 
     if (sound) {
@@ -90,6 +93,18 @@ export class GameController {
     this.engine.togglePause();
   }
 
+  /** Cycles the player-facing game speed ×1 → ×2 → ×3 → ×1. */
+  cycleSpeed(): void {
+    const next =
+      PLAYER_SPEEDS[(PLAYER_SPEEDS.indexOf(this.engine.speed) + 1) % PLAYER_SPEEDS.length]!;
+    this.setSpeed(next);
+  }
+
+  setSpeed(speed: number): void {
+    this.engine.setSpeed(speed);
+    this.set({ speed });
+  }
+
   quitToMenu(): void {
     this.clearSelection();
     this.engine.quitToMenu();
@@ -139,6 +154,9 @@ export class GameController {
       }
       case 'KeyP':
         this.togglePause();
+        return true;
+      case 'KeyF':
+        this.cycleSpeed();
         return true;
       case 'KeyM':
         useSettingsStore.getState().toggleSound();

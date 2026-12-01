@@ -73,4 +73,14 @@ describe('GameLoop', () => {
     expect(scheduler.pendingCount).toBe(0);
     expect(loop.isRunning).toBe(false);
   });
+
+  it('runs proportionally more steps at a higher time scale', () => {
+    const { scheduler, loop } = setup(10);
+    loop.timeScale = 3;
+    loop.start();
+    scheduler.tick(0);
+    scheduler.tick(100);
+    expect(loop.steps).toBe(30);
+    expect(() => (loop.timeScale = 0)).toThrow(RangeError);
+  });
 });

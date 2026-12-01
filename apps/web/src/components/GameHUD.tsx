@@ -6,6 +6,7 @@ import { GameControls } from './GameControls';
 interface Props {
   onStartWave: () => void;
   onTogglePause: () => void;
+  onCycleSpeed: () => void;
 }
 
 export function GameHUD(props: Props) {

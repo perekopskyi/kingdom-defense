@@ -30,6 +30,7 @@ export interface GameUiState {
   bossAlert: number;
   /** Whether the finished game's result reached the server. */
   scoreSave: ScoreSave;
+  speed: number;
 }
 
 export const initialGameUiState: GameUiState = {
@@ -45,6 +46,7 @@ export const initialGameUiState: GameUiState = {
   selectedTower: null,
   bossAlert: 0,
   scoreSave: { state: 'idle' },
+  speed: 1,
 };
 
 export const useGameStore = create<GameUiState>()(() => initialGameUiState);

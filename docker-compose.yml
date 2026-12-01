@@ -1,11 +1,12 @@
-# Local development services. The API and web app run on the host (pnpm dev);
-# Phase 6 adds container images for them.
+# Development: `pnpm db:up` starts only Postgres; the API and web app run on the host.
+# Full stack in containers: `JWT_SECRET=... docker compose --profile app up --build`
+# then open http://localhost:8080 (or set WEB_PORT).
 services:
   postgres:
     image: postgres:17-alpine
     environment:
       POSTGRES_USER: kingdom
-      POSTGRES_PASSWORD: kingdom
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-kingdom}
       POSTGRES_DB: kingdom_defense
     ports:
       - '127.0.0.1:5433:5432'
@@ -16,6 +17,33 @@ services:
       interval: 2s
       timeout: 3s
       retries: 20
+
+  api:
+    profiles: [app]
+    build:
+      context: .
+      dockerfile: apps/api/Dockerfile
+    environment:
+      DATABASE_URL: postgres://kingdom:${POSTGRES_PASSWORD:-kingdom}@postgres:5432/kingdom_defense
+      # Required; the API refuses to start unless it is at least 32 characters.
+      JWT_SECRET: ${JWT_SECRET:-}
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: unless-stopped
+
+  web:
+    profiles: [app]
+    build:
+      context: .
+      dockerfile: apps/web/Dockerfile
+    ports:
+      - '127.0.0.1:${WEB_PORT:-8080}:8080'
+    depends_on:
+      api:
+        condition: service_healthy
+    restart: unless-stopped
 
 volumes:
   postgres-data:

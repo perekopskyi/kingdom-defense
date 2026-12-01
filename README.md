@@ -45,6 +45,7 @@ The web app proxies `/api` to the API on port 3000. PostgreSQL listens on host p
 | `pnpm dev:api`   | Start the API at <http://localhost:3000>  |
 | `pnpm db:up`     | Start PostgreSQL in Docker                |
 | `pnpm db:down`   | Stop PostgreSQL                           |
+| `pnpm e2e`       | Run Playwright end-to-end tests           |
 | `pnpm test`      | Run Vitest across all workspaces          |
 | `pnpm typecheck` | Type-check every workspace                |
 | `pnpm lint`      | Run ESLint                                |
@@ -62,6 +63,7 @@ The web app proxies `/api` to the API on port 3000. PostgreSQL listens on host p
 | `P`                      | Pause or resume                           |
 | `Esc`                    | Clear the selection, or pause             |
 | `M`                      | Mute or unmute sound                      |
+| `F`                      | Game speed ×1 / ×2 / ×3                   |
 
 ## Layout
 
@@ -94,4 +96,4 @@ ESLint forbids imports of PixiJS, GSAP, React, Zustand and the rendering layer i
 
 ## Status
 
-Phases 1–5 are done: a complete, polished level with four tower types, five enemy types, ten waves, gold, upgrades, selling, victory and defeat, plus GSAP animations, particles, synthesised sound, a responsive layout, and a backend with accounts, server-validated scores, statistics and a leaderboard ([backend architecture](docs/architecture/backend.md)). Tower, enemy and wave numbers are in [the game design notes](docs/game-design/balance.md). See [engine architecture](docs/architecture/engine.md). See [the implementation plan](docs/architecture/implementation-plan.md) for the next phases.
+All six phases are done: a complete, polished level with four tower types, five enemy types, ten waves, gold, upgrades, selling, victory and defeat, plus GSAP animations, particles, synthesised sound, a responsive layout, and a backend with accounts, server-validated scores, statistics and a leaderboard ([backend architecture](docs/architecture/backend.md)). It is covered by unit, integration and Playwright tests, ships as two container images, and runs in GitHub Actions CI ([testing and deployment](docs/deployment.md)). Tower, enemy and wave numbers are in [the game design notes](docs/game-design/balance.md). See [engine architecture](docs/architecture/engine.md). See [the implementation plan](docs/architecture/implementation-plan.md) for the next phases.

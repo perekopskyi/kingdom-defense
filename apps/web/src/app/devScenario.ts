@@ -1,0 +1,29 @@
+import type { GameplayOptions } from '../game/core/createGameplay';
+import type { WaveConfig } from '../game/config/waves';
+
+/** Two quick waves for end-to-end tests and manual checks. */
+const SHORT_WAVES: readonly WaveConfig[] = [
+  { healthMultiplier: 1, bonusGold: 20, groups: [{ enemy: 'basic', count: 3, interval: 0.8 }] },
+  { healthMultiplier: 1, bonusGold: 0, groups: [{ enemy: 'fast', count: 3, interval: 0.6 }] },
+];
+
+export interface DevScenario {
+  gameplay: GameplayOptions;
+  speed: number | null;
+}
+
+/**
+ * Development-only URL switches, e.g. `/?waves=short&speed=4&baseHealth=1`.
+ * Production builds ignore them: `import.meta.env.DEV` is false there, so this is tree-shaken.
+ */
+export function readDevScenario(search = globalThis.location?.search ?? ''): DevScenario {
+  const none: DevScenario = { gameplay: {}, speed: null };
+  if (!import.meta.env.DEV) return none;
+  const params = new URLSearchParams(search);
+  const gameplay: GameplayOptions = {};
+  if (params.get('waves') === 'short') gameplay.waves = SHORT_WAVES;
+  const baseHealth = Number(params.get('baseHealth'));
+  if (Number.isInteger(baseHealth) && baseHealth > 0) gameplay.economy = { baseHealth };
+  const speed = Number(params.get('speed'));
+  return { gameplay, speed: speed > 0 && speed <= 16 ? speed : null };
+}

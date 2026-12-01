@@ -8,6 +8,8 @@ import { SoundManager } from '../game/audio/SoundManager';
 import { WebAudioOutput } from '../game/audio/WebAudioOutput';
 import { SessionReporter } from '../app/SessionReporter';
 import { api } from '../api';
+import { readDevScenario } from '../app/devScenario';
+import { installDevHooks } from '../app/devHooks';
 
 interface Props {
   controllerRef: RefObject<GameController | null>;
@@ -24,7 +26,9 @@ export function GameCanvas({ controllerRef }: Props) {
     let engine: GameEngine | null = null;
     let controller: GameController | null = null;
     let reporter: SessionReporter | null = null;
-    const gameplay = createGameplay();
+    let removeDevHooks = () => {};
+    const scenario = readDevScenario();
+    const gameplay = createGameplay(scenario.gameplay);
     const audio = new WebAudioOutput();
 
     void PixiRenderer.create(host, gameplay).then((renderer) => {
@@ -35,12 +39,15 @@ export function GameCanvas({ controllerRef }: Props) {
       engine = new GameEngine({ scheduler: browserFrameScheduler, renderer, gameplay });
       controller = new GameController(engine, renderer, new SoundManager(audio));
       reporter = new SessionReporter(engine, api);
+      if (scenario.speed) controller.setSpeed(scenario.speed);
+      removeDevHooks = installDevHooks(engine, renderer);
       engine.start();
       controllerRef.current = controller;
     });
 
     return () => {
       cancelled = true;
+      removeDevHooks();
       reporter?.destroy();
       controller?.destroy();
       engine?.destroy();

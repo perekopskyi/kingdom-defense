@@ -146,6 +146,16 @@ describe('GameEngine', () => {
     expect(engine.state).toBe(GameState.Menu);
   });
 
+  it('plays faster at a higher speed', () => {
+    const { scheduler, engine } = setup();
+    engine.startGame();
+    engine.startWave();
+    engine.setSpeed(2);
+    scheduler.tick(100);
+    expect(engine.speed).toBe(2);
+    expect(engine.time).toBeCloseTo(0.2);
+  });
+
   it('stops the loop and releases the renderer on destroy', () => {
     const { scheduler, renderer, engine } = setup();
     engine.destroy();

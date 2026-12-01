@@ -50,6 +50,7 @@ export function App() {
         <GameHUD
           onStartWave={() => game()?.startWave()}
           onTogglePause={() => game()?.togglePause()}
+          onCycleSpeed={() => game()?.cycleSpeed()}
         />
       </div>
       <div className="stage">

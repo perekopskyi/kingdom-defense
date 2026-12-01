@@ -52,6 +52,6 @@ GSAP effects (build, upgrade, hit, death, damage numbers, boss intro, UI transit
 
 Fastify + Drizzle + PostgreSQL: auth (JWT), player profile, game sessions, completion with basic validation, leaderboard, statistics. Docker Compose for Postgres. See [backend architecture](backend.md).
 
-## Phase 6 — Testing and delivery
+## Phase 6 — Testing and delivery (done)
 
-Integration tests for engine scenarios, Playwright E2E, Dockerfiles, GitHub Actions CI, deployment.
+Integration tests for engine scenarios, Playwright E2E, Dockerfiles, GitHub Actions CI. Delivery stops at container images for now: no hosting target is chosen yet. See [testing and deployment](../deployment.md).

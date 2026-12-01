@@ -86,6 +86,15 @@ export class GameEngine {
     return this.loop.isRunning;
   }
 
+  /** Simulation speed multiplier (1 = normal). */
+  get speed(): number {
+    return this.loop.timeScale;
+  }
+
+  setSpeed(speed: number): void {
+    this.loop.timeScale = speed;
+  }
+
   get canBuild(): boolean {
     return BUILD_STATES.has(this.state);
   }

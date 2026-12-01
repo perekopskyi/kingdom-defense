@@ -32,6 +32,7 @@ export class GameLoop {
   private accumulatorMs = 0;
   private paused = false;
   private stepCount = 0;
+  private scale = 1;
 
   constructor(options: GameLoopOptions) {
     this.scheduler = options.scheduler;
@@ -66,6 +67,16 @@ export class GameLoop {
     this.handle = null;
   }
 
+  /** Simulation speed multiplier: 2 runs twice as many fixed steps per real second. */
+  get timeScale(): number {
+    return this.scale;
+  }
+
+  set timeScale(value: number) {
+    if (!Number.isFinite(value) || value <= 0) throw new RangeError('timeScale must be positive');
+    this.scale = value;
+  }
+
   /** While paused the simulation does not advance, but rendering continues. */
   setPaused(paused: boolean): void {
     if (this.paused === paused) return;
@@ -86,7 +97,7 @@ export class GameLoop {
     this.lastTimeMs = nowMs;
 
     if (!this.paused) {
-      this.accumulatorMs += frameMs;
+      this.accumulatorMs += frameMs * this.scale;
       while (this.accumulatorMs >= this.stepMs) {
         this.update(this.stepMs / 1000);
         this.accumulatorMs -= this.stepMs;

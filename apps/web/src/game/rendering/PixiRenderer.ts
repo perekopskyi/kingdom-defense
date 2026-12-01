@@ -1,4 +1,7 @@
 import { Application, Graphics } from 'pixi.js';
+// PixiJS generates shader/uniform code with `new Function` by default, which a strict
+// Content-Security-Policy (no 'unsafe-eval') blocks. This module swaps in eval-free versions.
+import 'pixi.js/unsafe-eval';
 import type { GridPoint } from '@kd/shared';
 import type { Renderer } from '../core/GameEngine';
 import type { Gameplay } from '../core/createGameplay';
@@ -112,6 +115,13 @@ export class PixiRenderer implements Renderer {
 
   setSelectedTower(id: EntityId | null): void {
     this.selectedTowerId = id;
+  }
+
+  /** Converts a world position to viewport (client) coordinates, e.g. for pointer automation. */
+  worldToClient(x: number, y: number): { x: number; y: number } {
+    const point = this.scene.world.toGlobal({ x, y });
+    const rect = this.app.canvas.getBoundingClientRect();
+    return { x: rect.left + point.x, y: rect.top + point.y };
   }
 
   /** Freezes effects and sprite animation while the game is paused. */
